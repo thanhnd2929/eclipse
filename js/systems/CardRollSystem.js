@@ -23,6 +23,7 @@
         }
 
         reset() {
+            this.pinOffered=false;
             this.rerolls = Eclipse.GAME_CONFIG.STARTING_REROLLS;
             this.legendariesReceived = 0;
             this.ascensionUnlocked = false;
@@ -163,6 +164,7 @@
         buildCandidatePool(player, weaponSystem, buffSystem) {
             const cfg = Eclipse.GAME_CONFIG;
             const pool = [];
+            const unlocked=this.save?.data.hall[player.classId]?.unlocked||[];
 
             const ownedWeapons = weaponSystem.getAll();
             const weaponSlotsFull = ownedWeapons.length >= cfg.MAX_WEAPON_SLOTS;
@@ -172,12 +174,13 @@
             // - Chưa sở hữu, chưa đầy 5 slot và không phải vũ khí độc quyền Class khác -> hợp lệ (new)
             for (let i = 0; i < Eclipse.WEAPONS.length; i++) {
                 const w = Eclipse.WEAPONS[i];
+                if(w.legacy && (w.exclusiveClass!==player.classId || !unlocked.includes(w.id)))continue;
                 const curLv = weaponSystem.getLevel(w.id);
                 if (curLv > 0) {
                     if (curLv < cfg.MAX_ITEM_LEVEL) {
                         pool.push({ kind: 'weapon', id: w.id, isNew: false, currentLevel: curLv, def: w });
                     }
-                } else if (!weaponSlotsFull && !w.exclusiveClass) {
+                } else if (!weaponSlotsFull && (!w.exclusiveClass||w.legacy)) {
                     pool.push({ kind: 'weapon', id: w.id, isNew: true, currentLevel: 0, def: w });
                 }
             }
@@ -190,6 +193,8 @@
 
             for (let i = 0; i < Eclipse.BUFFS.length; i++) {
                 const b = Eclipse.BUFFS[i];
+                if(b.onlyClass && b.onlyClass!==player.classId)continue;
+                if(b.legacy && !unlocked.includes(b.id))continue;
                 const curLv = buffSystem.getLevel(b.id);
                 // Loại bỏ Buff có chỉ số hard cap đã chạm trần (chỉ áp dụng khi chưa sở hữu hoặc đã đạt trần)
                 if (b.capStat && stats[b.capStat] != null) {
@@ -238,6 +243,19 @@
                 const tmp = shuffled[i];
                 shuffled[i] = shuffled[j];
                 shuffled[j] = tmp;
+            }
+
+            // Pin only affects the first regular draft. It never bypasses the slot rules.
+            const pin=this.save?.data.hall[player.classId]?.pin;
+            if(pin&&!this.pinOffered && !ctx.minRarityRank){
+                const j=shuffled.findIndex(c=>c.id===pin);
+                if(j>=0){
+                    [shuffled[0],shuffled[j]]=[shuffled[j],shuffled[0]];
+                    this.pinOffered=true;
+                }
+            }else if(player.classId==='razor_dancer'&&rng()<.22){
+                const j=shuffled.findIndex(c=>c.id==='elemental_brand');
+                if(j>=0)[shuffled[0],shuffled[j]]=[shuffled[j],shuffled[0]];
             }
 
             // Ưu tiên chọn tối đa 3 thẻ từ pool hợp lệ (đảm bảo không trùng loại+id)

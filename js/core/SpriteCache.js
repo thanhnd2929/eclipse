@@ -33,6 +33,21 @@
             Eclipse.HeroArt.install(this);
         }
 
+        // One image per skin/radius/outline instead of 3 paths and a rescale per enemy.
+        enemyStamp(e,outline){
+            const r=e.radius, key=e.typeId+':'+r+':'+Number(outline);
+            if(this.sprites[key])return this.sprites[key];
+            const c=document.createElement('canvas'), n=Math.ceil(r*1.4+3);
+            c.width=c.height=4*n; // Gấp đôi độ phân giải để nét trên màn hình Retina
+            const a=c.getContext('2d');a.scale(2,2);a.translate(n,n);a.imageSmoothingEnabled=false;
+            a.fillStyle='#0000006b';a.beginPath();a.ellipse(0,.82*r,.92*r,.42*r,0,0,Math.PI*2);a.fill();
+            if(outline){a.strokeStyle='#05070cd9';a.lineWidth=2;a.beginPath();a.arc(0,0,r+2,0,Math.PI*2);a.stroke();}
+            const body=this.get('enemy_'+e.typeId);
+            if(body)a.drawImage(body,-r*1.36,-r*1.36,2.72*r,2.72*r);
+            else {a.fillStyle=e.color;a.beginPath();a.arc(0,0,r,0,Math.PI*2);a.fill();}
+            return this.sprites[key]=c;
+        }
+
         getBiomeTile(mapId) {
             return (this.biomeTiles && this.biomeTiles[mapId]) || this.floorTile;
         }
@@ -227,6 +242,7 @@
 
         getDataUrl(key) {
             if (this.dataUrls[key]) return this.dataUrls[key];
+            if(!this.sprites[key] && (key.startsWith("icon_heir_")||key.startsWith("icon_vow_")))Eclipse.Hall?.icon(this,key);
             const c = this.sprites[key];
             if (!c) return '';
             this.dataUrls[key] = c.toDataURL();

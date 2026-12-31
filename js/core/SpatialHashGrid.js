@@ -17,10 +17,11 @@
             this.cellSize = cellSize || 110;
             this.invCellSize = 1 / this.cellSize;
             this.cells = new Map();
-            this._resultBuffer = [];
+            this._resultBuffer = []; this.freeCells = [];
         }
 
         clear() {
+            for (const bucket of this.cells.values()){bucket.length=0;this.freeCells.push(bucket);}
             this.cells.clear();
         }
 
@@ -35,7 +36,7 @@
             const key = this._key(cx, cy);
             let bucket = this.cells.get(key);
             if (!bucket) {
-                bucket = [];
+                bucket = this.freeCells.pop() || [];
                 this.cells.set(key, bucket);
             }
             bucket.push(entity);
@@ -48,7 +49,7 @@
          * @param {number} radius
          * @param {Array} [out] - Mảng đầu ra tùy chọn để tránh cấp phát rác GC
          */
-        queryRadius(x, y, radius, out) {
+        queryRadius(x, y, radius, out, limit = Infinity) {
             const results = out || [];
             results.length = 0;
             const r = radius;
@@ -69,6 +70,7 @@
                         const rad = r + (e.radius || 0);
                         if (dx * dx + dy * dy <= rad * rad) {
                             results.push(e);
+                            if (results.length === limit) return results;
                         }
                     }
                 }
@@ -115,7 +117,7 @@
          * Rất hữu ích cho Meteor Call, Heaven's Judgment, Void Core.
          */
         findDensestCluster(x, y, searchRadius, clusterRadius) {
-            const candidates = this.queryRadius(x, y, searchRadius, []);
+            const candidates = this.queryRadius(x, y, searchRadius, []).filter(e=>!e.untargetable);
             if (candidates.length === 0) return null;
             const cr2 = clusterRadius * clusterRadius;
             let bestTarget = candidates[0];

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * WeaponSystem v3.0 — 36 Vũ Khí × 40 Support Skills × 28 Synergies (Activated & Awakened)
+ * WeaponSystem v3.2 — 220 Vũ Khí × 41 Support Skills × 28 Synergies (Activated & Awakened)
  * ============================================================================
  * Thứ tự xử lý chuẩn 13 bước cho Projectile & Combat:
  * 1. Base Weapon -> 2. Weapon Level -> 3. Passive Modifier -> 4. Projectile Modifier
@@ -50,7 +50,7 @@
                     p.bonusArrowEligible = false; p.isNightThread = false; p.threadLinks = null;
                     p.isMagneticSpear = false; p.supportIds = null; p.isFifthRhythm = false;
                     p.isEcho = false; p.isEclipseReturnArrow = false;
-                    p.curve=0;p.acrossX=0;p.acrossY=0;p.pinned=false;p.splashed=false;p.sideSeed=false;p.bloomed=false;
+                    p.seek=null;p.seekTime=0;p.bounceTarget=null;p.bounces=0;p.curve=0;p.acrossX=0;p.acrossY=0;p.pinned=false;p.splashed=false;p.sideSeed=false;p.bloomed=false;
                     p.returnDmgMult=.55;p.maxPierce=0;p.pierce=0;p.conversion=0;
                 },
                 Eclipse.GAME_CONFIG.LIMITS.MAX_PROJECTILES
@@ -713,6 +713,7 @@
                 cp.radius = 18 * stats.areaOfEffect; cp.pierce = 6; cp.shape = 'crescent'; cp.color = '#DC3657';
             }
 
+            if(def.legacy)return Eclipse.LegacyCombat.fire(this,slot,def,prof,player,engine,isEcho,ox,oy,dmg);
             if(def.starfall) return Eclipse.StarfallCombat.fire(this,slot,def,prof,player,engine,isEcho,ox,oy,dmg,echoOrigin);
 
             switch (def.id) {
@@ -890,32 +891,7 @@
                     return true;
                 }
 
-                case 'meteor_call': {
-                    const cluster = engine.grid.findDensestCluster(ox, oy, def.range * 1.15, 110);
-                    if (!cluster) return false;
-                    const count = (lv >= 12 ? 4 : (lv >= 4 ? 2 : 1)) + Math.floor(stats.projectileCount / 2);
-                    const radius = (lv >= 12 ? 128 : 96) * stats.areaOfEffect * prof.areaMult;
-                    const pullBefore = syn.isActive('black_sun') || prof.has('gravitational_pull');
-
-                    for (let i = 0; i < count; i++) {
-                        const tx = cluster.x + (i === 0 ? 0 : (Math.random() - 0.5) * 190);
-                        const ty = cluster.y + (i === 0 ? 0 : (Math.random() - 0.5) * 190);
-                        if (pullBefore) {
-                            this.zones.push({
-                                kind: 'black_hole', x: tx, y: ty, radius: radius * 1.3, life: 0.45, maxLife: 0.45,
-                                pullForce: 310, tickTimer: 0.25, weaponId: def.id, weaponDamage: dmg * 0.2,
-                                damageType: 'void', color: '#B875FF', explodeOnEnd: false
-                            });
-                        }
-                        this.zones.push({
-                            kind: 'meteor', x: tx, y: ty, radius, timer: 0.72+i*.095, maxTimer: 0.72+i*.095,
-                            weaponId: def.id, weaponDamage: dmg, skillMult: def.skillMult,
-                            leaveFire: lv >= 4, shrapnel: lv >= 8, awakened: lv >= 12,
-                            aftershock: prof.has('aftershock'), prof
-                        });
-                    }
-                    return true;
-                }
+                case 'meteor_call':return Eclipse.SkyCombat.rain(engine,this,def.id,lv,prof,dmg,ox,oy);
 
                 case 'frost_nova': {
                     const baseR = def.range * stats.areaOfEffect * prof.areaMult * (lv >= 4 ? 1.35 : 1.0);
@@ -1325,7 +1301,8 @@
             p.pierceDecay = (prof && prof.has('piercing_projectiles')) ? 0.12 : 0;
             p.canReturn = !!(prof && prof.has('returning_projectiles'));
             p.returnDmgMult = 0.55;
-            p.chainLeft = prof && prof.has('chain_projectiles') ? 2 : 0;
+            p.chainLeft = prof ? (prof.chainAdd||0)+(stats.chainCount||0) : 0;
+            p.bounces=0;
             p.forkCount = prof && prof.has('forking_projectiles') ? 2 : 0;
             p.isSpiral = !!(prof && prof.has('spiral_projectiles'));
             p.spiralPhase = 0;
@@ -1367,7 +1344,7 @@
                 p.color = '#A18CFF'; p.trailColor = '#A18CFF';
                 p.homing = true; p.turnRate = lv >= 4 ? 9.5 : 6.0;
                 p.explodeRadius = lv >= 8 ? 42 * stats.areaOfEffect : 0;
-                p.chainOnHit = lv >= 12 ? 1 : 0;
+                if(lv>=12)p.chainLeft+=2;
                 p.shape = 'orb';
             }
         }
@@ -1385,8 +1362,8 @@
                 engine.particles.spawnLightning(ox, oy, target.x, target.y, '#5FA8FF', bounceIdx === 0 ? 3.2 : 2.3, 0.18);
 
                 const extraMore = [];
-                if (isStormWeaver) extraMore.push(Math.pow(1.08, bounceIdx));
-                if (groundAmp > 0) extraMore.push(1 + Math.min(0.60, bounceIdx * groundAmp)); // P03 Grounding Wire
+                if (isStormWeaver) extraMore.push(Math.pow(1.1, bounceIdx));
+                if (groundAmp > 0) extraMore.push(1 + Math.min(1.20, bounceIdx * groundAmp)); // P03 Grounding Wire
 
                 this._dealWeaponHit(target, {
                     weaponId: def.id, weaponDamage: baseDmg, skillMultiplier: def.skillMult,
@@ -1403,7 +1380,7 @@
                     }
                 }
 
-                const jumpRange = (lv >= 12 ? 320 : 225) * (1 + (player.stats.areaOfEffect - 1) * 0.3);
+                const jumpRange = (lv >= 12 ? 500 : 360) * (1 + (player.stats.areaOfEffect - 1) * 0.3);
                 if (remaining > 1) {
                     const branches = branchTwice && bounceIdx < 3 ? 2 : 1;
                     for (let b = 0; b < branches; b++) {
@@ -1564,7 +1541,18 @@
                 }
 
                 // S11 SPIRAL PROJECTILES: Quỹ đạo xoắn
-                if (p.isSpiral && !p.returning) {
+                if(p.bounceTarget && !p.returning){
+                    if(p.bounceTarget.dead||p.bounceTarget._dying||p.bounceTarget.untargetable || p.hitIds.has(p.bounceTarget.id))
+                        p.bounceTarget=engine.grid.findNearest(p.x,p.y,420,p.hitIds);
+                    const target=p.bounceTarget;
+                    if(target){
+                        const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||.01;
+                        const spd=Math.max(670,Math.hypot(p.vx,p.vy));
+                        p.vx=spd*dx/d;p.vy=spd*dy/d;
+                        p.x+=p.vx*Math.min(dt,d/spd);p.y+=p.vy*Math.min(dt,d/spd);
+                        p.distTraveled+=Math.min(d,spd*dt);
+                    }else {p.x+=p.vx*dt;p.y+=p.vy*dt;}
+                }else if (p.isSpiral && !p.returning) {
                     p.spiralPhase += dt * 11;
                     const spd = Math.hypot(p.vx, p.vy) || 350;
                     const baseA = Math.atan2(p.vy, p.vx);
@@ -1598,7 +1586,12 @@
                     }
                     p.x += p.vx * dt; p.y += p.vy * dt;
                 } else if (p.homing) {
-                    const target = engine.grid.findNearest(p.x, p.y, 440, p.hitIds);
+                    p.seekTime-=dt;
+                    if(p.seekTime<=0 || (p.seek && (p.seek.dead||p.seek._dying||p.seek.untargetable||p.hitIds.has(p.seek.id)))){
+                        p.seek=engine.grid.findNearest(p.x,p.y,440,p.hitIds);
+                        p.seekTime=.075;
+                    }
+                    const target=p.seek;
                     if (target) {
                         const curAng = Math.atan2(p.vy, p.vx);
                         const desAng = Math.atan2(target.y - p.y, target.x - p.x);
@@ -1635,17 +1628,18 @@
                     hits=engine.grid.queryRadius((p.x+prevX)*.5,(p.y+prevY)*.5,Math.hypot(dx,dy)*.5+hitRadius+30,[])
                         .filter(e=>this._pointToSegmentDist(e.x,e.y,prevX,prevY,p.x,p.y)<=e.radius+hitRadius)
                         .sort((a,b)=>(a.x-b.x)*dx+(a.y-b.y)*dy);
-                }else hits=engine.grid.queryRadius(p.x, p.y, hitRadius + 4, []);
+                }else hits=engine.grid.queryRadius(p.x, p.y, hitRadius + 4, this._hits||(this._hits=[]));
                 let consumed = false;
+                if(!hits.length && !anchor)continue;
                 const prof = sup ? sup.computeWeaponSupportProfile(p.weaponId) : this._emptyProfile();
 
                 for (let h = 0; h < hits.length; h++) {
                     const e = hits[h];
-                    if (activeHitSet.has(e.id)) continue;
+                    if (e.dead || e.untargetable || activeHitSet.has(e.id)) continue;
                     activeHitSet.add(e.id);
 
                     // Tính biến đổi sát thương theo bước 4-8 (Pierce decay, Return 55%, Longshot, Point Blank)
-                    let stepMult = 1.0;
+                    let stepMult=1+Math.min(1.2,p.bounces*(stats.chainAmpPerBounce||0));
                     if (p.returning) stepMult *= p.returnDmgMult;
                     if (p.pierceDecay > 0 && p.pierceHits > 0) stepMult *= Math.max(0.35, Math.pow(1 - p.pierceDecay, p.pierceHits));
                     if (p.longshot) stepMult *= (1 + Math.min(0.32, (p.distTraveled / Math.max(100, p.maxRange * 0.7)) * 0.32));
@@ -1727,7 +1721,7 @@
                     else if (!p.splashed && !p.isForkChild && !p.sideSeed) {
                         // Mỗi viên đạn chỉ nổ lan một lần để không dồn sát thương và hiệu ứng
                         p.splashed = true;
-                        this._splashAround(e, power.splashRadius * stats.areaOfEffect, p.weaponDamage * power.splashDamage, p, engine);
+                        this._splashAround(e, power.splashRadius * stats.areaOfEffect, p.weaponDamage * power.splashDamage * Math.min(1, p.skillMult), p, engine);
                     }
 
                     // Step 6: PIERCE
@@ -1737,14 +1731,18 @@
                     }
                     // Step 7: S09 CHAIN PROJECTILES (sau khi hết pierce -> nảy sang mục tiêu kế!)
                     else if (p.chainLeft > 0) {
-                        const nxt = engine.grid.findNearest(e.x, e.y, 260, activeHitSet);
+                        const nxt = engine.grid.findNearest(e.x, e.y, 420, activeHitSet);
                         if (nxt) {
                             p.chainLeft--;
-                            p.weaponDamage *= 0.84;
+                            p.bounces++; p.weaponDamage *= 1.08;
+                            p.bounceTarget=nxt;
+                            p.life=Math.max(p.life,.82);
                             const spd = Math.hypot(p.vx, p.vy);
                             const na = Math.atan2(nxt.y - e.y, nxt.x - e.x);
                             p.vx = Math.cos(na) * spd; p.vy = Math.sin(na) * spd;
                             engine.particles.spawnTrail(e.x, e.y, '#5FA8FF', 6, 0.2);
+                            engine.particles.spawnLightning(e.x,e.y,nxt.x,nxt.y,p.color,1.7,.105);
+                            break;
                         } else if (p.canReturn && !p.returning) {
                             this._startProjectileReturn(p, player, engine);
                             break;
@@ -2004,8 +2002,20 @@
             for (let i = this.zones.length - 1; i >= 0; i--) {
                 const z = this.zones[i];
 
+                if(z.tracking){
+                    if(!Eclipse.SkyCombat.track(z,engine,dt)){this.zones.splice(i,1);continue;}
+                    if(z.waiting)continue;
+                }
+                if(z.kind==='relay'){
+                    z.timer-=dt;z.tickTimer-=dt;
+                    while(z.tickTimer<=1e-8 && z.beats>0){z.beats--;z.tickTimer+=z.gap;z.fire();}
+                    if(!z.beats)this.zones.splice(i,1);
+                    continue;
+                }
                 if (z.kind === 'cast') {
+                    if(z.sun && z.birth===engine.survivalTime)continue;
                     z.timer -= dt;
+                    if(z.timer<1e-8)z.timer=0;
                     if (z.timer <= 0) {
                         this.zones.splice(i,1);
                         z.land(z,engine);
@@ -2069,16 +2079,12 @@
                         engine.audio.playExplosion();
                         engine.addScreenShake(isSuper ? 9 : 4.5, 0.2);
                         engine.particles.impact(z.x,z.y,r,'fire',isSuper?'#ffde86':'#ff7031');
-                        if (z.shrapnel) {
-                            const def = Eclipse.WEAPON_MAP[z.weaponId];
-                            for (let j=0;j<6;j++) {
-                                const p=this._spawnProjectile(z.x,z.y,j*Math.PI/3,410,def,z.weaponDamage*.26,null,stats,player);
-                                p.shape='shard';p.maxRange=r*1.5;p.life=.52;p.pierce=0;p.status={type:'ignite',dps:z.weaponDamage*.1,duration:2};
-                            }
-                        }
+                        Eclipse.SkyCombat.fragments(this,engine,z,r);
                         engine.particles.spawnShockwave(z.x, z.y, r, isSuper ? '#FFD166' : '#FF623D', 0.4, isSuper ? 9 : 6);
                         const hits = engine.grid.queryRadius(z.x, z.y, r, []);
+                        if(z.lock && !hits.includes(z.lock))hits.push(z.lock);
                         for (let h = 0; h < hits.length; h++) {
+                            if(hits[h].untargetable)continue;
                             const d = Math.hypot(hits[h].x - z.x, hits[h].y - z.y);
                             const mult = this._getAreaPositionMult(d, r, z.prof || this._emptyProfile(), hits[h], z.x, z.y);
                             this._dealWeaponHit(hits[h], {
@@ -2308,12 +2314,21 @@
 
         // ==================== RENDERING (CÓ HỖ TRỢ PLAYER SKILL OPACITY) ====================
 
-        renderZones(ctx, timeSec, opacityScale, low) {
+        renderZones(ctx, timeSec, opacityScale, low, camera) {
             const op = opacityScale != null ? opacityScale : 0.85;
             if (op <= 0.01) return;
-
+            // Only deduplicate overlapping translucent artwork. Every zone still ticks independently.
+            const drawn=this.fieldCells||(this.fieldCells=new Set());drawn.clear();
             for (let i = 0; i < this.zones.length; i++) {
                 const z = this.zones[i];
+                if(z.hidden || z.waiting)continue;
+                if(low && (z.kind==='burning'||z.kind==='venom')){
+                    const key=2*(65536*Math.floor(z.x/56)+Math.floor(z.y/56))+(z.kind==='venom'?1:0);
+                    if(drawn.has(key))continue;
+                    drawn.add(key);
+                }
+                if(camera && !z.sun && (Math.abs(z.x-camera.camX)>camera.viewWidth*.5+z.radius*2+90 ||
+                    Math.abs(z.y-camera.camY)>camera.viewHeight*.5+z.radius*2+90))continue;
                 ctx.save();
                 ctx.globalAlpha = op;
                 if (z.kind === 'death_bell_wave') {
@@ -2322,9 +2337,9 @@
                     ctx.beginPath(); ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2); ctx.stroke();
                     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
                     ctx.beginPath(); ctx.arc(z.x, z.y, Math.max(4, z.radius - 6), 0, Math.PI * 2); ctx.stroke();
-                } else if (z.kind === 'meteor' || z.kind === 'cast') {
+                } else if (z.kind === 'meteor' || z.kind === 'cast' || z.kind==='relay') {
                     if (z.render) z.render(ctx,z,1-z.timer/z.maxTimer);
-                    else if (!z.hidden) Eclipse.SpellArt.target(ctx,z,1-z.timer/z.maxTimer);
+                    else if (!z.hidden) Eclipse.SpellArt.target(ctx,z,1-z.timer/z.maxTimer,false,low);
                 } else if (['black_hole','burning','venom'].includes(z.kind)) {
                     Eclipse.SpellArt.aura(ctx,z,timeSec,low);
                 } else if (z.kind === 'fissure') {
@@ -2466,7 +2481,7 @@
             }
         }
 
-        renderProjectiles(ctx, opacityScale) {
+        renderProjectiles(ctx, opacityScale, camera) {
             const op = opacityScale != null ? opacityScale : 0.85;
             const list = this.projectilePool.active;
             const size = Eclipse.GAME_CONFIG.SKILL_POWER.projectileSize;
@@ -2474,6 +2489,7 @@
             ctx.globalAlpha = op;
             for (let i = 0; i < list.length; i++) {
                 const p = list[i];
+                if(camera && (Math.abs(p.x-camera.camX)>camera.viewWidth*.5+120 || Math.abs(p.y-camera.camY)>camera.viewHeight*.5+120))continue;
                 const ang = Math.atan2(p.vy, p.vx);
                 ctx.save();
                 ctx.translate(p.x, p.y);

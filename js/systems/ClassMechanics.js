@@ -42,7 +42,7 @@
             if(this.effects.length>64)this.effects.shift();
         }
         meter(g){
-            const n=this.charges;
+            const n=this.id==='razor_dancer'?this.countMarks(g):this.charges;
             switch(this.id){
                 case 'starcaller': return [n,3,`TÀN TINH  ${n}/3 · SAO SỤP ĐỔ`];
                 case 'tide_warden':
@@ -54,8 +54,9 @@
                     return [n,5,n>=5?'TRĂNG TRÒN · SPACE LIÊN SÁT':`NGUYỆT ẤN  ${n}/5 · SPACE CHÉM`];
                 }
                 case 'thorn_seer':{
-                    const count=this.totems.length;
-                    const cap=this.totemLimit(g);
+                    const other=g.weaponSystem.zones.filter(z=>z.totem).length;
+                    const count=this.totems.length+other;
+                    const cap=this.totemLimit(g)+other;
                     return this.garden>0?[this.garden,6,`CỔ THỤ · ${count} TRỤ · ${this.garden.toFixed(1)}s`]:
                         [count,cap,`TOTEM  ${count}/${cap} · SPACE DỜI TRỤ`];
                 }
@@ -272,11 +273,10 @@
             if(this.id==='raven_shinobi'){this.ravenDash(g);return;}
             if(this.id==='null_hunter'){this.nullDash(g);return;}
             if(this.id==='razor_dancer'){
-                if(g.enemies.some(e=>!e.dead && !e.untargetable && dist(e,p)<460)){
-                    const n=this.charges;
+                const n=this.countMarks(g);
+                if(n){
                     this.strikeChain(g,1+n,0);
                     if(n===5) p.dashCooldownTimer=Math.max(.35,p.dashCooldownTimer-1);
-                    this.charges=0;
                 }
                 this.effect('dash',.36,p.x,p.y,{angle:Math.atan2(p.dashDirY,p.dashDirX)});
             }else if(this.id==='tide_warden'){
@@ -324,42 +324,70 @@
             return g.weaponSystem.getWeaponDamage(E.WEAPON_MAP[id],g.weaponSystem.getLevel(id)||1);
         }
 
-        // A hit grants one petal, even if it killed the target. Dashing spends
-        // petals on actual successive shadow strikes; camera control stays with the player.
+        // Each mark belongs to a living target. Multiple knives refresh one mark.
+        mark(g,e,elemental=false){
+            if(this.id!=='razor_dancer'||!e||e.dead||e.untargetable)return;
+            const lv=g.buffSystem?.getLevel('elemental_brand')||0;
+            if(elemental && !lv)return;
+            e.lunarUntil=(g.survivalTime||0)+6+(lv*.25);
+            e.lunarElement=elemental;
+        }
+        countMarks(g){
+            const at=this.chains[0]?.home||g.player, t=g.survivalTime||0;
+            let count=0;
+            for(const e of g.enemies){
+                if(e.lunarUntil>t&&!e.dead&&!e._dying&&!e.untargetable && (e.x-at.x)**2+(e.y-at.y)**2<=460**2 && ++count===5)break;
+            }
+            return this.charges=count;
+        }
         strikeChain(g,count,ultimateDmg){
-            const p=g.player;
-            this.chains.push({x:p.x,y:p.y,left:count,total:count,timer:0,
-                damage:ultimateDmg || this.base(g,'crescent_pair')*1.38,ult:!!ultimateDmg,used:[]});
+            if(this.chains.length)return;
+            const p=g.player, home={x:p.x,y:p.y};
+            const advance=ultimateDmg?0:Math.min(165,p.stats?.dashDistance||100);
+            const finish={x:p.x+(p.dashDirX||0)*advance,y:p.y+(p.dashDirY||0)*advance};
+            this.chains.push({home,finish,x:p.x,y:p.y,left:count,total:count,timer:0,
+                damage:ultimateDmg || this.base(g,'crescent_pair')*2.18,ult:!!ultimateDmg,used:[]});
+            p.dashTimer=0;p.invulnTimer=Math.max(p.invulnTimer||0,.18);
+            this.charges=0;
         }
         stepChain(g,q){
-            const p=g.player;
-            const at=g.grid.queryRadius(p.x,p.y,460,[]).filter(e=>!e.untargetable && !e.dead);
-            if(!at.length){q.left=0;return;}
-            const candidates=at.filter(e=>!q.used.includes(e.id));
-            const pool=candidates.length?candidates:at;
-            // Start at the nearest enemy, then alternate angles for a readable zigzag.
-            const index=q.total-q.left, aim=index*2.4;
-            const score=e=>dist(e,q)*.48+dist(e,p)*.52-
-                (index?92*Math.cos(Math.atan2(e.y-p.y,e.x-p.x)-aim):0);
-            let target=pool[0];
-            for(const e of pool)if(score(e)<score(target))target=e;
+            const p=g.player,home=q.home||p, index=q.total-q.left;
+            let target=null,best=Infinity;
+            for(const e of g.grid.queryRadius(home.x,home.y,460,[])){
+                if(e.dead||e.untargetable)continue;
+                const score=(e.lunarUntil>g.survivalTime?0:1e7)+(q.used.includes(e.id)?2e6:0)
+                    +(q.x-e.x)**2+(q.y-e.y)**2;
+                if(score<best){best=score;target=e;}
+            }
+            if(!target){q.left=0;return;}
             q.used.push(target.id);q.left--;
-            const a=dist(q,target)<22?aim:Math.atan2(target.y-q.y,target.x-q.x);
+            const a=dist(q,target)<22?index*2.4:Math.atan2(target.y-q.y,target.x-q.x);
             const x=target.x,y=target.y;
-            const last=!q.left, r=last?93:54;
-            this.effect('cut',last?.5:.37,x,y,{x0:q.x,y0:q.y,angle:a,flip:index%2?1:-1,last,ult:q.ult});
-            q.x=x+Math.cos(a)*47;q.y=y+Math.sin(a)*47;
+            const last=!q.left,r=last?88:47;
+            this.effect('cut',last?.46:.32,x,y,{x0:q.x,y0:q.y,angle:a,flip:index%2?1:-1,last,ult:q.ult});
+            q.x=p.x=x+Math.cos(a)*28;q.y=p.y=y+Math.sin(a)*28;
+            p.invulnTimer=.2;
             if(index%2===0)g.audio.playAttack('shadow');
             if(last)g.particles.spawnShockwave(x,y,r,'#ff8fcf',.32,3);
             const near=g.grid.queryRadius(x,y,r,[]);
             if(!near.includes(target))near.push(target);
             for(const e of near){
                 if(e.dead||e.untargetable)continue;
-                g.dealPlayerHit(e,{weaponId:q.ult?'ultimate':'crescent_pair',
-                    weaponDamage:q.damage*(last?1.6:1)*(e===target?1:.52),skillMultiplier:1.18,
-                    damageType:'physical',extraCritChance:last?.35:0,hitFromX:q.x,hitFromY:q.y});
+                // Don't erase marks on adjacent enemies before their turn.
+                const primary=e===target, branded=e.lunarUntil>g.survivalTime;
+                if(!primary&&branded)continue;
+                if(branded)e.lunarUntil=0;
+                g.dealPlayerHit(e,{weaponId:q.ult?'ultimate':'crescent_pair',forceCrit:branded?true:undefined,
+                    weaponDamage:q.damage*(last?1.4:1)*(primary?1:.38)*(branded?1.3+.04*g.buffSystem.getLevel('elemental_brand'):1),
+                    skillMultiplier:1.18,damageType:'physical',hitFromX:q.x,hitFromY:q.y});
             }
-            q.timer+=q.ult?.085:.105;
+            q.timer+=q.ult?.1:.123;
+        }
+        finishChain(g,q){
+            const p=g.player,to=q.finish||q.home||p;
+            p.x=to.x;p.y=to.y;p.invulnTimer=.28;
+            this.effect('dash',.29,p.x,p.y,{angle:Math.atan2(p.y-q.y,p.x-q.x)});
+            g.particles.spawnBurst(p.x,p.y,'#ff9ac9',9,35,122,2,4,.12,.3,'shard');
         }
 
         // Each meteor earns one charge at most, not one per target.
@@ -388,24 +416,38 @@
         }
 
         // An anchored totem has its own lifetime, target, reload and attack animation.
+        basicTotems(g,lv){
+            return 2+Math.min(4,Math.floor(Math.max(lv,g.expSystem?.level||1)/3));
+        }
         totemLimit(g){
             const lv=g.weaponSystem.getLevel('briar_seed');
-            const extra=g.supportSystem.hasSupportEquipped('briar_seed','twin_summon')?1:0;
-            return (lv>=12?4:lv>=4?3:2)+extra+(this.garden>0?1:0);
+            return this.basicTotems(g,lv)+g.supportSystem.computeWeaponSupportProfile('briar_seed').summonAdd+(this.garden>0?1:0);
         }
         plant(g,t,x,y){
             const p=g.player,prof=g.supportSystem.computeWeaponSupportProfile('briar_seed');
             if(t.age>0)g.particles.spawnBurst(t.x,t.y,'#95da68',6,26,105,2,4,.12,.32,'shard');
-            const i=this.seedIndex++,a=i*2.4+.38;
-            t.x=x??(p.x+Math.cos(a)*112);t.y=y??(p.y+Math.sin(a)*98);
+            const i=this.seedIndex++;
+            // Pick the widest gap so six to nine towers remain legible as the hero moves.
+            let a=.4+i*2.4,space=-1;
+            if(x==null && !t.elder){
+                for(let k=0;k<18;k++){
+                    let angle=k*tau/18+.28,nearest=Infinity;
+                    const cx=p.x+Math.cos(angle)*145,cy=p.y+Math.sin(angle)*121;
+                    for(const other of this.totems)if(t!==other){
+                        nearest=Math.min(nearest,(cx-other.x)**2+(cy-other.y)**2);
+                    }
+                    if(nearest>space){a=angle;space=nearest;}
+                }
+            }
+            t.x=x??(p.x+Math.cos(a)*145);t.y=y??(p.y+Math.sin(a)*121);
             t.age=0;t.flash=0;t.aim=a;t.timer=.19+.08*(i%3);t.idle=0;
             t.life=(t.elder?6:11*p.stats.duration*prof.durationMult);
             t.total=t.life;
             g.particles.spawnShockwave(t.x,t.y,t.elder?65:37,'#a6e469',.28,3);
         }
         grow(g,lv,prof){
-            const n=(lv>=12?4:lv>=4?3:2)+prof.summonAdd;
-            let count=this.totems.filter(t=>!t.elder).length;
+            const n=this.basicTotems(g,lv)+prof.summonAdd;
+            let count=0;for(const t of this.totems)if(!t.elder)count++;
             while(count>n){
                 const i=this.totems.findIndex(t=>!t.elder);
                 this.totems.splice(i,1);count--;
@@ -511,7 +553,7 @@
                 this.effect('pierce',.215,p.x,p.y,{angle:Math.atan2(p.vy,p.vx),color:p.color});
                 g.audio.playSpearHit();
             }
-            if(this.id==='razor_dancer' && p.weaponId==='crescent_pair')this.charges=Math.min(5,this.charges+1);
+            if(p.weaponId==='crescent_pair'||(p.weaponId==='ultimate'&&p.shape==='crescent'))this.mark(g,e);
             if(this.id==='raven_shinobi' && p.shape==='kunai' && this.charges<3 && ++this.gaze>=5){
                 this.gaze=0;this.charges++;
             }
@@ -562,8 +604,8 @@
             for(let i=this.novas.length-1;i>=0;i--){const n=this.novas[i];this.stepNova(g,n,dt);if(n.life<=0)this.novas.splice(i,1);}
             for(let i=this.chains.length-1;i>=0;i--){
                 const q=this.chains[i];q.timer-=dt;
-                if(q.timer<=0)this.stepChain(g,q);
-                if(q.left<=0)this.chains.splice(i,1);
+                if(q.timer<=0 && q.left>0)this.stepChain(g,q);
+                if(q.left<=0 && q.timer<=0){this.finishChain(g,q);this.chains.splice(i,1);}
             }
         }
     }

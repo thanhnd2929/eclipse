@@ -54,7 +54,7 @@
             resourceName: 'CHARGE',
             resourceColor: '#5FA8FF',
             passiveName: 'Arc Resonance',
-            passiveDesc: 'Mỗi lần sét nảy tăng +8% sát thương cho lần nảy tiếp theo. Số lần nảy tối đa tăng theo level vũ khí và chỉ số Chain Count.',
+            passiveDesc: 'Mỗi lần sét nảy tăng +10% sát thương cho lần nảy tiếp theo. Số lần nảy tối đa tăng theo level vũ khí và chỉ số Chain Count.',
             ultimateName: "Heaven's Judgment",
             ultimateDesc: 'Tạo cơn bão sét kéo dài 5 giây, liên tục giáng hàng loạt tia thiên lôi xuống các cụm quái đông nhất.',
             stats: {

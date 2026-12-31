@@ -62,20 +62,8 @@
         };
         engine.audio.playAttack(id==='hex_gatling'?'gun':id==='daybreak_pike'?'spear':id==='crescent_pair'||id==='raven_kunai'||id==='cursed_arsenal'?'shadow':def.damageType);
         switch(id){
-            case 'astral_censer':{
-                const cl=engine.grid.findDensestCluster(ox,oy,def.range,105)||{target};
-                const t=cl.target, n=lv>=12?3:lv>=4?2:1;
-                for(let i=0;i<n;i++){
-                    const delay=.7+i*.14;
-                    const x=t.x+Math.max(-125,Math.min(125,t.vx*delay))+(i===0?0:i===1?-67:67);
-                    const y=t.y+Math.max(-125,Math.min(125,t.vy*delay))+(i?28:0);
-                    const radius=scale*(lv>=12?141:109);
-                    pull(x,y,radius,.55);
-                    w.zones.push({kind:'meteor',x,y,radius,timer:delay,maxTimer:delay,weaponId:id,weaponDamage:dmg,
-                        skillMult:def.skillMult,leaveFire:true,shrapnel:lv>=8,aftershock:prof.has('aftershock'),prof});
-                }
-                break;
-            }
+            case 'astral_censer':return E.SkyCombat.rain(engine,w,id,lv,prof,dmg,ox,oy);
+            case 'sunstrike':return E.SkyCombat.sun(w,engine,slot,def,prof,dmg,ox,oy);
             case 'reef_trident':{
                 const r=def.range*scale,angle=lv>=12?tau:lv>=4?Math.PI:2.1;
                 let touched=false;
@@ -99,7 +87,7 @@
                 volley(lv>=12?5:lv>=4?3:2,.105,563,'crescent',(p,i,n)=>{
                     p.curve=(i-(n-1)*.5)*Math.min(62,126/n);
                     p.acrossX=-Math.sin(theta);p.acrossY=Math.cos(theta);
-                    p.radius=14;p.pierce+=lv>=12?4:2;p.canReturn=true;p.returnDmgMult=lv>=8?.90:.6;
+                    p.skillMult*=.38;p.radius=14;p.pierce+=lv>=12?4:2;p.canReturn=true;p.returnDmgMult=lv>=8?.90:.6;
                     if(prof.has('returning_projectiles'))p.returnDmgMult+=.24;
                 });break;
             case 'briar_seed':{
@@ -206,16 +194,21 @@
                 shell();if(lv>=12){ repeat(.12,shell);repeat(.24,shell); }break;
             }
             case 'storm_totem':{
-                for(let i=0;i<(lv===12?2:1);i++){
-                    const x=target.x+i*119,y=target.y,r=137*scale;
+                const sites=E.SkyCombat.acquire(engine,ox,oy,def.range,prof.has('predator_command'));
+                const n=(lv>=12?2:1)+prof.summonAdd, r=137*scale;
+                const fast=(prof.has('predator_command')?1.18:1)*(engine.mastery.garden>0?1.68:1);
+                const beats=Math.max(1,Math.round((lv>=4?4:3)*stats.duration*prof.durationMult));
+                for(let i=0;i<n;i++){
+                    const site=sites[Math.floor(i*sites.length/n)]||target,a=tau*i/n;
+                    const x=site.x+(n>1?42*Math.cos(a):0),y=site.y+(n>1?42*Math.sin(a):0);
+                    const gap=.31/fast, life=.2+gap*(beats-1);
                     pull(x,y,r,.27);
-                    for(let j=0;j<(lv>=4?4:3);j++){
-                        w.cast({x,y,radius:r,color,render:j===0?totem:undefined,hidden:j!==0},.2+.31*j,()=>{
+                    w.zones.push({kind:'relay',totem:true,x,y,radius:r,color,timer:life,maxTimer:life,
+                        weaponId:id,gap,tickTimer:.2,beats,render:totem,fire(){
                             fx.spawnSkyStrike(x,y,color,20,252,.22);
                             fx.spawnShockwave(x,y,r,color,.24,3);
                             burst(x,y,r,.61,lv>=8?{type:'shock',amp:.22,duration:2.4}:null);
-                        });
-                    }
+                        }});
                 }break;
             }
             case 'ivory_fan':
@@ -253,12 +246,8 @@
         const clear=(cx,cy,r)=>{engine.enemyProjectiles=engine.enemyProjectiles.filter(ep=>Math.hypot(ep.x-cx,ep.y-cy)>r);};
         switch(p.classId){
             case 'starcaller':{
-                const c=engine.grid.findDensestCluster(x,y,490,150)||{x,y};
-                for(let i=0;i<9;i++){
-                    const a=i*2.4, d=(8-i)*28*scale,t=.6+.13*i;
-                    w.zones.push({kind:'meteor',x:c.x+Math.cos(a)*d,y:c.y+Math.sin(a)*d,radius:131*scale,
-                        timer:t,maxTimer:t,weaponId:'ultimate',weaponDamage:dmg*.94,skillMult:1.25,leaveFire:true});
-                }break;
+                const id='astral_censer',prof=engine.supportSystem.computeWeaponSupportProfile(id);
+                return E.SkyCombat.rain(engine,w,id,w.getLevel(id),prof,dmg*.94*prof.dmgMult,x,y,true);
             }
             case 'tide_warden':
                 for(let i=0;i<3;i++)later(.01+.45*i,()=>{
@@ -275,7 +264,7 @@
                 for(let k=0;k<2;k++)later(.08+.54*k,()=>{
                     for(let i=0;i<12;i++){
                         const knife=w._spawnProjectile(p.x,p.y,tau*(i+.5*k)/12,545,
-                            {id:'ultimate',damageType:'physical',color,range:380},dmg*.82,null,s,p);
+                            {id:'ultimate',damageType:'physical',color,range:380},dmg*.23,null,s,p);
                         knife.shape='crescent';knife.radius=19;knife.pierce=8;knife.maxPierce=8;
                         knife.canReturn=true;knife.returnDmgMult=.82;knife.trailColor=color;
                     }
@@ -331,6 +320,6 @@
         }
         return true;
     }
-    E.StarfallCombat={fire,ultimate};
+    E.StarfallCombat={fire,ultimate,totem};
 })(window.Eclipse);
 

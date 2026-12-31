@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * ECLIPSE – THE ENDLESS NIGHT (STARFALL v3.1)
+ * ECLIPSE – THE ENDLESS NIGHT (STARFALL v3.2)
  * GAME_CONFIG — Trung tâm cấu hình cân bằng toàn bộ trò chơi
  * ============================================================================
  * Tách hoàn toàn dữ liệu cân bằng khỏi logic để dễ dàng tinh chỉnh.

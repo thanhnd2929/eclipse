@@ -9,6 +9,9 @@
     const Eclipse = (global.Eclipse = global.Eclipse || {});
 
     Eclipse.BUFFS = [
+        {id:'elemental_brand',name:'Elemental Brand',viName:'Nguyệt Ấn Nguyên Tố',onlyClass:'razor_dancer',color:'#ff9ace',icon:'crescent_pair',category:'offensive',
+          descPerLv:'Cháy, lạnh và sốc cũng đặt Nguyệt Ấn. Mỗi cấp thêm 0,25 giây duy trì ấn và 4 điểm % sát thương chém mục tiêu mang ấn.',
+          apply:(m,lv)=>{m.statusMagnitude+=.025*lv;} },
         // ==================== 24 PASSIVE GỐC ====================
         { id: 'berserker', name: 'Berserker', viName: 'Cuồng Chiến', color: '#FF623D', icon: 'buff_dmg', category: 'offensive',
           descPerLv: '+8% Increased Damage mỗi cấp.', apply: (m, lv) => { m.increasedDamage += 0.08 * lv; } },
@@ -53,10 +56,10 @@
           descPerLv: '+1 Pierce mỗi 2 cấp & +3 Flat Physical Damage & +2% Armor Pen/cấp.',
           apply: (m, lv) => { m.pierce += Math.ceil(lv / 2); m.flatPhysicalDamage += 3 * lv; m.armorPenetration += 0.02 * lv; } },
         { id: 'chain_reaction', name: 'Chain Reaction', viName: 'Phản Ứng Chuỗi', color: '#5FA8FF', icon: 'buff_chain', category: 'offensive',
-          descPerLv: '+1 Chain Count tại Lv 1, 3, 6, 9, 12 và +2.5% Damage mỗi cấp.',
+          descPerLv: '+2 lần nảy tại cấp 1, 3, 6, 9, 12. Tăng 4% sát thương mỗi cấp.',
           apply: (m, lv) => {
               let e = 0; if (lv >= 1) e++; if (lv >= 3) e++; if (lv >= 6) e++; if (lv >= 9) e++; if (lv >= 12) e++;
-              m.chainCount += e; m.increasedDamage += 0.025 * lv;
+              m.chainCount += 2*e; m.increasedDamage += 0.04 * lv;
           } },
         { id: 'elemental_core', name: 'Elemental Core', viName: 'Lõi Nguyên Tố', color: '#72EDFF', icon: 'buff_elem', category: 'offensive',
           descPerLv: '+9% Elemental Damage & +2% Gain Physical as Extra Elemental mỗi cấp.',
@@ -91,8 +94,8 @@
           descPerLv: '+12% sát thương cho mọi đòn đánh lặp lại / Dư Chấn / Bản Sao (+3% AoE/cấp).',
           apply: (m, lv) => { m.echoDamageBonus += 0.12 * lv; m.areaOfEffect += 0.03 * lv; } },
         { id: 'grounding_wire', name: 'Grounding Wire', viName: 'Dây Tiếp Địa', color: '#5FA8FF', icon: 'buff_ground', category: 'offensive',
-          descPerLv: '+5% sát thương Lôi mỗi bước truyền điện (tối đa +60%) & +4% Elemental Damage/cấp.',
-          apply: (m, lv) => { m.chainAmpPerBounce += 0.05 * Math.min(12, lv); m.elementalDamage += 0.04 * lv; } },
+          descPerLv: '+8% sát thương mỗi bước nảy mỗi cấp (tối đa +120%) và +6% sát thương nguyên tố mỗi cấp.',
+          apply: (m, lv) => { m.chainAmpPerBounce += 0.08 * Math.min(12, lv); m.elementalDamage += 0.06 * lv; } },
         { id: 'suture', name: 'Suture', viName: 'Vết Khâu', color: '#DC3657', icon: 'buff_suture', category: 'offensive',
           descPerLv: 'Mục tiêu bị liên kết (Night Thread / Curse) chịu thêm +10% sát thương khi tách xa nhau (+3% Crit/cấp).',
           apply: (m, lv) => { m.tetherDamageBonus += 0.10 * lv; m.critChance += 0.015 * lv; } },

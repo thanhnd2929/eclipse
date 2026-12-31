@@ -126,7 +126,7 @@
             exclusiveClass: null, damageType: 'fire',
             color: '#FF623D', icon: 'meteor_call',
             baseDamage: 42, dmgPerLv: 9.5, skillMult: 1.45, cooldown: 2.5, range: 490,
-            tags: ['fire', 'area', 'explosion', 'spell', 'duration', 'dot', 'hit'],
+            tags: ['projectile', 'fire', 'area', 'explosion', 'spell', 'duration', 'dot', 'hit'],
             desc: 'Gọi thiên thạch rực lửa giáng thẳng xuống cụm quái đông nhất, gây nổ lớn.',
             milestones: {
                 4: 'Lv4: Gọi 2 thiên thạch mỗi đợt và để lại mặt đất cháy.',
@@ -248,7 +248,7 @@
             milestones: {
                 4: 'Lv4: Tăng số đạn cơ bản lên 4 viên mỗi loạt với góc rẽ gắt hơn.',
                 8: 'Lv8: Đạn nổ lan nhỏ khi trúng mục tiêu & tăng tốc độ bắn.',
-                12: 'Lv12 AWAKENING: Mưa Đạn Bí Thuật 8 viên liên thanh, mỗi viên nảy thêm 1 mục tiêu.'
+                12: 'Lv12 AWAKENING: Mưa Đạn Bí Thuật 8 viên liên thanh, mỗi viên nảy thêm 2 mục tiêu.'
             }
         },
 

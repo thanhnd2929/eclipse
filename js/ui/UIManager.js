@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * UIManager v3.1 — Map Roll Animation, Right-Click Weapon Details (5 Sockets +
+ * UIManager v3.2 — Map Roll Animation, Right-Click Weapon Details (5 Sockets +
  * Support Inventory + Before/After Preview), Support Selection, Character Stats
  * Tab trong Settings + Stat Breakdown, Multi-Boss HUD, Eclipse Moon & Visual Settings
  * ============================================================================
@@ -67,7 +67,7 @@
 
         _hideAllScreens() {
             const ids = [
-                'screen-main-menu', 'screen-online', 'screen-class-select', 'screen-encyclopedia',
+                'screen-main-menu', 'screen-online', 'screen-hall', 'screen-class-select', 'screen-encyclopedia',
                 'screen-statistics', 'screen-settings', 'hud-layer',
                 'modal-edict', 'modal-map-roll', 'modal-levelup', 'modal-support-pick',
                 'modal-weapon-details', 'modal-pause', 'modal-gameover', 'modal-charsheet'
@@ -79,6 +79,8 @@
         _wireStaticButtons() {
             const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 
+            on('btn-hall',()=>Eclipse.Hall.open(this));
+            on('btn-go-hall',()=>Eclipse.Hall.open(this,this.engine.currentClassId));
             // Main Menu
             on('btn-continue-run', () => this.engine.continueSavedRun());
             on('btn-start-quick', () => this.engine.beginNewRunWithMapRoll(this.selectedClassId, false));
@@ -214,6 +216,7 @@
             this.engine.player = null;
             document.getElementById('screen-main-menu').classList.remove('hidden');
 
+            document.getElementById('hall-count').textContent=Object.keys(this.save.data.hall).length+' / '+Eclipse.CLASSES.length;
             const contBtn = document.getElementById('btn-continue-run');
             if (contBtn) {
                 const hasRun = this.save.hasActiveRun();
@@ -413,8 +416,8 @@
                 });
                 body.innerHTML = html + '</div>';
             } else if (tab === 'weapons') {
-                let html = `<div class="ency-summary"><strong>${Eclipse.WEAPONS.length} Vũ Khí</strong> (Mỗi vũ khí có 5 Support Socket & Tags tương thích)</div><div class="ency-grid">`;
-                Eclipse.WEAPONS.forEach((w) => {
+                let html = `<div class="ency-summary"><strong>${Eclipse.WEAPONS.length} Vũ Khí</strong>  · ${Eclipse.WEAPONS.filter(w=>!w.legacy).length} vũ khí cơ bản. Xem ${Eclipse.WEAPONS.filter(w=>w.legacy).length} vũ khí độc quyền trong Nhân vật đã hoàn thành.</div><div class="ency-grid">`;
+                Eclipse.WEAPONS.filter(w=>!w.legacy).forEach((w) => {
                     const iconUrl = this.sprites.getDataUrl('icon_' + w.icon);
                     const tagsHtml = (w.tags || []).slice(0, 5).map((t) => `<span class="tag-chip">${t}</span>`).join('');
                     html += `
@@ -441,8 +444,8 @@
                 });
                 body.innerHTML = html + '</div>';
             } else if (tab === 'buffs') {
-                let html = `<div class="ency-summary"><strong>${Eclipse.BUFFS.length} Passive Skills</strong> (Tối đa 12 Slot, Lv.12 mỗi Passive)</div><div class="ency-grid">`;
-                Eclipse.BUFFS.forEach((b) => {
+                let html = `<div class="ency-summary"><strong>${Eclipse.BUFFS.length} Passive Skills</strong>  · ${Eclipse.BUFFS.filter(b=>!b.legacy).length} nội tại cơ bản. Xem ${Eclipse.BUFFS.filter(b=>b.legacy).length} nội tại độc quyền trong Nhân vật đã hoàn thành.</div><div class="ency-grid">`;
+                Eclipse.BUFFS.filter(b=>!b.legacy).forEach((b) => {
                     const url = this.sprites.getDataUrl('icon_' + b.icon);
                     html += `
                         <div class="ency-card unlocked" style="--accent:${b.color}">
@@ -783,6 +786,19 @@
             const nextAoe = prevProf ? (st.areaOfEffect * prevProf.areaMult * 100) : curAoe;
             const curDur = st.duration * curProf.durationMult * 100;
             const nextDur = prevProf ? (st.duration * prevProf.durationMult * 100) : curDur;
+            let socketExtras = '';
+            if (def.tags.includes('totem')) {
+                const thorn = wid === 'briar_seed';
+                const base = thorn ? engine.mastery.basicTotems(engine, slot.level) : (slot.level >= 12 ? 2 : 1);
+                const total = prof => base + prof.summonAdd;
+                socketExtras += '<div class="cs-row"><span>' + (thorn ? 'Trụ Gai thường trực' : 'Số trụ mỗi lần gọi') +
+                    '</span>' + diffSpan(total(curProf), total(prevProf || curProf), String, false) + '</div>';
+            }
+            if (def.tags.includes('projectile') || def.tags.includes('chain')) {
+                const extra = prof => st.chainCount + prof.chainAdd;
+                socketExtras += '<div class="cs-row"><span>Số lần nảy thêm</span>' +
+                    diffSpan(extra(curProf), extra(prevProf || curProf), v => '+' + v, false) + '</div>';
+            }
 
             // Header & Left Info
             document.getElementById('wd-head-title').innerHTML = `
@@ -817,6 +833,7 @@
                 <div class="cs-row"><span>Attack Speed</span><strong>${Math.round(st.attackSpeed * curProf.attackSpeedMult * 100)}%</strong></div>
                 <div class="cs-row"><span>Crit Chance / Bonus</span><strong>${Math.round(st.critChance * 100)}% / +${Math.round(st.critDamageBonus * 100)}%</strong></div>
                 <div class="cs-row"><span>Bonus Projectiles</span>${diffSpan(curProj, nextProj, (v) => '+' + v, false)}</div>
+                ${socketExtras}
                 <div class="cs-row"><span>Area of Effect</span>${diffSpan(curAoe, nextAoe, (v) => Math.round(v) + '%', false)}</div>
                 <div class="cs-row"><span>Duration</span>${diffSpan(curDur, nextDur, (v) => Math.round(v) + '%', false)}</div>
                 <div class="cs-row"><span>DPS (10s) / Total Dmg</span><strong style="color:#FFE066">${fmtNum(wStat.dps)}/s • ${fmtNum(wStat.totalDamage)} (${wStat.sharePct.toFixed(1)}%)</strong></div>
@@ -1031,19 +1048,39 @@
                 <div class="bar-track" style="height:5px"><div class="bar-fill" style="width:${pc}%;background:${b.color}"></div></div></div>`;
         }
 
-        showEdicts(draft) {
+        showEdicts(winner){
             const tier=this.engine.tierSystem;
             document.getElementById('edict-kicker').textContent='CẤP '+tier.nextEdictLevel+'    /    GIAO ƯỚC NHẬT THỰC';
             const grid=document.getElementById('edict-choices');
             const signs={hp:'M24 4Q-6 40 24 44Q54 40 24 4ZM14 28Q14 36 21 37',power:'M9 40L34 8L44 4L40 14L11 42ZM7 24L24 41',speed:'M8 8L24 24L8 40M24 8L40 24L24 40',armour:'M24 4L41 11V26Q37 37 24 44Q11 37 7 26V11ZM24 4V44M7 15L24 23L41 15',spawn:'M3 23L12 14L21 23L12 32ZM27 23L36 14L45 23L36 32ZM17 11L24 4L31 11M17 35L24 42L31 35',crown:'M4 12L16 22L24 5L32 22L44 12L39 35H9ZM10 41H38'};
-            grid.innerHTML=draft.map((d,i)=>`<button class="edict-choice" style="--ink:${d.color}">
-                <span class="edict-index">0${i+1}</span>
-                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="${signs[d.key]}"/></svg>
-                <strong>${d.name}</strong><b>+${d.step}${d.unit} ${d.label.toLowerCase()}</b>
-                <span>${d.desc}</span><small>Tổng buff &nbsp; +${tier.bonus[d.key]}${d.unit} → +${tier.bonus[d.key]+d.step}${d.unit}</small>
-                </button>`).join('');
-            Array.from(grid.children).forEach((node,i)=>node.onclick=()=>this.engine.selectEdict(i));
+            const disks=Eclipse.EDICTS;
+            const arcs=disks.map((d,i)=>{
+                const angle=360*i/disks.length;
+                return '<g transform="rotate('+angle+' 160 160)" stroke="'+d.color+'">'+
+                    '<path d="M160 160 L86 31.83 A148 148 0 0 1 234 31.83 Z" stroke-width="1" fill="'+d.color+'" fill-opacity=".12"/>'+
+                    '<path d="'+signs[d.key]+'" transform="translate(136 39)" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="2.8"/>'+
+                    '<text x="160" y="103" stroke="none" fill="'+d.color+'" text-anchor="middle" font-size="11" font-weight="600">'+d.name+'</text></g>';
+            }).join('');
+            grid.innerHTML='<svg viewBox="0 0 320 320" role="img" aria-label="Vòng quay sáu sức mạnh"><circle cx="160" cy="160" r="156" stroke="#bc9d6a" fill="#12111f"/>'+arcs+
+                '<circle cx="160" cy="160" r="39" stroke="#ffd890" fill="#13101a"/><path d="M173 138A27 27 0 1 0 178 176Q144 169 173 138Z" fill="#ffdf92"/></svg>';
+            this.edictEnd=1080-disks.indexOf(winner)*60;
+            document.getElementById('edict-name').textContent='Đang quay…';
+            document.getElementById('edict-more').textContent='Mỗi 10 cấp, quái nhận một sức mạnh ngẫu nhiên.';
+            document.getElementById('edict-readout').style.setProperty('--ink','#ffe0ad');
+            grid.style.transform='rotate(0deg)';
             document.getElementById('modal-edict').classList.remove('hidden');
+        }
+
+        animateEdict(spin){
+            const f=Math.min(1,spin.t/spin.duration),d=spin.winner;
+            if(spin.revealed)return;
+            const angle=this.engine.settings.reducedMotion?this.edictEnd:this.edictEnd*(1-Math.pow(1-f,3));
+            document.getElementById('edict-choices').style.transform='rotate('+angle+'deg)';
+            if(f<1)return;
+            spin.revealed=true;
+            document.getElementById('edict-readout').style.setProperty('--ink',d.color);
+            document.getElementById('edict-name').textContent=d.name+'  ·  +'+d.step+d.unit+' '+d.label.toLowerCase();
+            document.getElementById('edict-more').textContent='Tổng cộng +'+(this.engine.tierSystem.bonus[d.key]+d.step)+d.unit+'  ·  '+d.desc;
         }
 
         renderTierSheet(pane,e) {
@@ -1062,7 +1099,7 @@
                 <div class="hunt-columns"><div><h4>LỘ TRÌNH TIẾN HÓA</h4>${cfg.ENEMY_TIERS.map(t=>`<div class="hunt-stage ${t===now?'current':''}" style="--ink:${t.color}">
                     <time>${fmtTime(t.startSec)}</time><div><b>${t.tier} · ${t.viName}</b><br>${t.desc}</div></div>`).join('')}</div>
                 <div><h4>GIAO ƯỚC ĐÃ CHỌN · MỐC TỚI LV.${ts.nextEdictLevel}</h4>
-                <div class="hunt-log">${log||'Chưa có buff. Mỗi 10 cấp, chọn một trong ba sức mạnh cho quái.'}</div>
+                <div class="hunt-log">${log||'Chưa có buff. Mỗi 10 cấp, vòng quay tự tăng sức mạnh cho quái.'}</div>
                 <h4>ĐỢT BOSS · ${e.activeBosses.length} ĐANG SỐNG</h4>
                 <div class="hunt-rule">${rule.perWave} boss / đợt · ${isFinite(rule.maxConcurrent)?'Tối đa '+rule.maxConcurrent+' cùng lúc':'Không giới hạn cùng lúc'}<br>
                 ${e.spawnManager.queuedBossCount?'Chờ chỗ trống': 'Đợt kế sau '+fmtTime(Math.ceil(remain))} · Hạ Elite rút ngắn thời gian chờ.
@@ -1211,6 +1248,8 @@
             this._hideAllScreens();
             document.getElementById('hud-layer').classList.remove('hidden');
             document.getElementById('modal-gameover').classList.remove('hidden');
+            const ready=summary.survivalTime>=900&&!summary.debugUsed;
+            document.getElementById('btn-go-hall').classList.toggle('hidden',!ready);
             document.getElementById('go-subtitle').textContent =
                 `${summary.className} • ${summary.mapName || ''} • Nguyên nhân: ${summary.causeOfDeath}${summary.debugUsed ? ' • [DEBUG]' : ''}`;
             document.getElementById('go-stats-grid').innerHTML = `

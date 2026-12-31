@@ -54,7 +54,7 @@
                 }
                 case 'freeze': {
                     const buildup = (opts.buildup || 35) * mag;
-                    st.freeze.slowTime = Math.max(st.freeze.slowTime, 2.2 * durMult);
+                    st.freeze.slowTime = Math.max(st.freeze.slowTime, 2.2 * durMult);applied=true;
                     st.freeze.slowFactor = Math.max(st.freeze.slowFactor, enemy.isBoss ? 0.30 : 0.42);
                     if (st.freeze.time <= 0) {
                         const mult = enemy.isBoss ? 0.35 : (enemy.isElite ? 0.65 : 1.0);

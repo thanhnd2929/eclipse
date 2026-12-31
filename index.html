@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ECLIPSE – THE ENDLESS NIGHT (v3.1)</title>
+    <title>ECLIPSE – THE ENDLESS NIGHT (v3.2)</title>
     <link rel="stylesheet" href="styles/main.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <div class="menu-shell">
             <div class="starfall-sigil" aria-hidden="true">✦</div>
             <h1 class="game-logo">ECLIPSE</h1>
-            <div class="game-subtitle">THE ENDLESS NIGHT  ·  STARFALL 3.1</div>
+            <div class="game-subtitle">THE ENDLESS NIGHT  ·  STARFALL 3.2</div>
 
             <div class="menu-best-strip">
                 <div><span>Thời Gian Tốt Nhất</span><strong id="menu-best-time">00:00</strong></div>
@@ -27,6 +27,7 @@
                 <button id="btn-start-quick" class="btn-fantasy btn-primary">Bắt Đầu Lượt Mới (Roll Map)</button>
                 <button id="btn-open-online" class="btn-fantasy btn-online">Chơi Online Cùng Đồng Đội</button>
                 <button id="btn-open-classes" class="btn-fantasy">Chọn Nhân Vật · 15 Class</button>
+                <button id="btn-hall" class="btn-fantasy">Nhân vật đã hoàn thành <span id="hall-count">0 / 15</span></button>
                 <button id="btn-open-encyclopedia" class="btn-fantasy">Bách Khoa • Support • Synergy • Map</button>
                 <button id="btn-open-statistics" class="btn-fantasy">Thống Kê &amp; Lịch Sử</button>
                 <button id="btn-open-settings" class="btn-fantasy">Cài Đặt Đồ Họa &amp; Âm Thanh</button>
@@ -116,15 +117,29 @@
     </section>
 
     <!-- ==================== BÁCH KHOA ==================== -->
+    <section id="screen-hall" class="screen-overlay hidden" aria-label="Nhân vật đã hoàn thành">
+        <div class="panel-frame collection">
+            <header class="panel-header">
+                <div><div class="hall-kicker">STARFALL &nbsp; / &nbsp; 15 PHÚT SINH TỒN</div>
+                    <h2>Nhân vật đã hoàn thành</h2></div>
+                <button class="btn-fantasy btn-back-menu">Quay lại</button>
+            </header>
+            <div class="collection-body">
+                <nav id="hall-roster" aria-label="Danh sách nhân vật"></nav>
+                <section id="hall-detail"></section>
+            </div>
+        </div>
+    </section>
+
     <section id="screen-encyclopedia" class="screen-overlay hidden">
         <div class="panel-frame">
             <div class="panel-header">
                 <h2>BÁCH KHOA NHẬT THỰC</h2>
                 <div class="ency-tabs">
                     <button class="ency-tab active" data-tab="synergies">28 Synergy</button>
-                    <button class="ency-tab" data-tab="supports">40 Support</button>
-                    <button class="ency-tab" data-tab="weapons">39 Vũ Khí</button>
-                    <button class="ency-tab" data-tab="buffs">36 Passive</button>
+                    <button class="ency-tab" data-tab="supports">41 Support</button>
+                    <button class="ency-tab" data-tab="weapons">Vũ khí</button>
+                    <button class="ency-tab" data-tab="buffs">Nội tại</button>
                     <button class="ency-tab" data-tab="maps">12 Map &amp; Arena</button>
                     <button class="ency-tab" data-tab="bestiary">14 Quái &amp; 5 Boss</button>
                 </div>
@@ -306,10 +321,10 @@
     <div id="modal-edict" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edict-title">
         <section class="edict-panel">
             <div class="oath-kicker" id="edict-kicker"></div>
-            <h2 id="edict-title">Chọn sức mạnh cho quái</h2>
-            <p>Mỗi 10 cấp, chọn một trong ba lời nguyền. Hiệu ứng cộng dồn đến hết lượt chơi.</p>
-            <div id="edict-choices"></div>
-            <p class="edict-hint">Nhấn 1, 2, 3 hoặc chọn một thẻ để tiếp tục</p>
+            <h2 id="edict-title">Quái tiến hóa</h2>
+            <div id="edict-spinner"><div id="edict-choices"></div></div>
+            <div id="edict-readout" aria-live="polite"><strong id="edict-name"></strong><p id="edict-more"></p></div>
+            <p class="edict-hint">Tự động tiếp tục · Nhấn T trong trận để xem lịch sử</p>
         </section>
     </div>
     <div id="modal-charsheet"  class="modal-backdrop hidden">
@@ -380,6 +395,7 @@
                 <div id="go-final-build"></div>
             </div>
             <div class="panel-footer">
+                <button id="btn-go-hall" class="btn-fantasy btn-primary hidden">✦ Mở khoá độc quyền</button>
                 <button id="btn-go-menu" class="btn-fantasy">Màn Hình Chính</button>
                 <div style="display:flex;gap:10px;">
                     <button id="btn-go-change" class="btn-fantasy">Đổi Class</button>
@@ -406,6 +422,7 @@
     <script src="js/data/weapons.js"></script>
     <script src="js/data/starfall.js"></script>
     <script src="js/data/buffs.js"></script>
+    <script src="js/data/legacies.js"></script>
     <script src="js/data/synergies.js"></script>
     <script src="js/data/maps.js"></script>
     <script src="js/data/arenaEffects.js"></script>
@@ -431,7 +448,9 @@
     <script src="js/systems/ParticleSystem.js"></script>
     <script src="js/core/ClassArt.js"></script>
     <script src="js/systems/ClassMechanics.js"></script>
+    <script src="js/systems/SkyCombat.js"></script>
     <script src="js/systems/StarfallCombat.js"></script>
+    <script src="js/systems/LegacyCombat.js"></script>
     <script src="js/systems/WeaponSystem.js"></script>
     <script src="js/systems/BuffSystem.js"></script>
     <script src="js/systems/SpawnManager.js"></script>
@@ -446,6 +465,7 @@
     <script src="js/net/NetSession.js"></script>
 
     <script src="js/ui/DebugPanel.js"></script>
+    <script src="js/ui/Hall.js"></script>
     <script src="js/ui/UIManager.js"></script>
     <script src="js/ui/OnlineUI.js"></script>
     <script src="js/engine/GameEngine.js"></script>

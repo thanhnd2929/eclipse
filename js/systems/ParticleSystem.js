@@ -25,7 +25,7 @@
             this.particlePool = new Eclipse.ObjectPool(
                 () => ({ x: 0, y: 0, vx: 0, vy: 0, size: 3, color: '#fff', life: 0, maxLife: 0.5, drag: 0.94, shape: 'square', glow: false }),
                 (p) => { p.life = 0; p.glow = false; p.shape = 'square'; p.drag = 0.94; },
-                limits.MAX_PARTICLES
+                limits.MAX_PARTICLES_HIGH
             );
 
             this.dmgNumPool = new Eclipse.ObjectPool(
@@ -73,7 +73,8 @@
         }
 
         spawnBurst(x, y, color, count, speedMin, speedMax, sizeMin, sizeMax, lifeMin, lifeMax, shape) {
-            const actualCount = Math.max(1, Math.round(count * this.qualityScale));
+            const actualCount = Math.min(this.particlePool.maxSize-this.particlePool.active.length,
+                Math.max(1, Math.round(count * (this.reducedEffects?Math.min(.42,this.qualityScale):this.qualityScale))));
             for (let i = 0; i < actualCount; i++) {
                 const p = this.particlePool.acquire();
                 const ang = Math.random() * Math.PI * 2;
@@ -92,7 +93,7 @@
         }
 
         spawnTrail(x, y, color, size, life) {
-            if (Math.random() > this.qualityScale) return;
+            if(this.particlePool.active.length>=this.particlePool.maxSize || Math.random()>(this.reducedEffects?.28:this.qualityScale))return;
             const p = this.particlePool.acquire();
             p.x = x + (Math.random() - 0.5) * 4;
             p.y = y + (Math.random() - 0.5) * 4;
@@ -114,6 +115,9 @@
 
         spawnDamageNumber(x, y, amount, isCrit, color, labelOverride) {
             if (!this.showDamageNumbers) return;
+            // A busy screen shows a representative spread of hits, prioritising crits.
+            const max=this.reducedEffects?52:108;
+            if(!labelOverride && this.dmgNumPool.active.length>=(isCrit?max:max*.74))return;
             const d = this.dmgNumPool.acquire();
             d.x = x + (Math.random() - 0.5) * 18;
             d.y = y - 10 + (Math.random() - 0.5) * 8;
@@ -140,7 +144,7 @@
 
         spawnLightning(x1, y1, x2, y2, color, width, life) {
             if (this.lightnings.length > 75) this.lightnings.shift();
-            const segs = 6;
+            const segs = this.reducedEffects?3:6;
             const pts = [{ x: x1, y: y1 }];
             const dx = x2 - x1;
             const dy = y2 - y1;
@@ -405,7 +409,7 @@
                 // Nhánh sét phụ
                 ctx.strokeStyle = l.color;
                 ctx.lineWidth = 1.4;
-                for (let b = 0; b < l.branches.length; b++) {
+                if(!this.reducedEffects) for (let b = 0; b < l.branches.length; b++) {
                     const br = l.branches[b];
                     ctx.beginPath();
                     ctx.moveTo(br[0].x, br[0].y);
@@ -423,7 +427,7 @@
                 const alpha = Math.max(0, p.life / p.maxLife);
                 ctx.globalAlpha = alpha;
                 ctx.fillStyle = p.color;
-                if (p.shape === 'shard') {
+                if (!this.reducedEffects && p.shape === 'shard') {
                     ctx.save();
                     ctx.translate(p.x, p.y);
                     ctx.rotate(Math.atan2(p.vy, p.vx));
@@ -453,12 +457,22 @@
                 const d = nums[i];
                 const alpha = Math.min(1, (d.life / d.maxLife) * 1.4);
                 ctx.globalAlpha = alpha;
-                ctx.font = d.crit ? 'bold 18px "Segoe UI", system-ui, sans-serif' : 'bold 13px "Segoe UI", system-ui, sans-serif';
-                ctx.lineWidth = 3;
-                ctx.strokeStyle = 'rgba(11, 13, 20, 0.85)';
-                ctx.strokeText(d.text, d.x, d.y);
-                ctx.fillStyle = d.color;
-                ctx.fillText(d.text, d.x, d.y);
+                const key=d.text+'|'+d.color+'|'+d.crit;
+                const cache=this.numberCache||(this.numberCache=new Map());
+                let label=cache.get(key);
+                if(!label){
+                    const font=d.crit?'bold 18px system-ui,sans-serif':'bold 13px system-ui,sans-serif';
+                    label=document.createElement('canvas');
+                    ctx.font=font;
+                    const lw=Math.ceil(ctx.measureText(d.text).width)+10;label.width=lw*2;label.height=60;
+                    const l=label.getContext('2d');
+                    l.scale(2,2);l.font=font;l.textAlign='center';l.textBaseline='middle';l.lineWidth=3;
+                    l.strokeStyle='#0b0d14e6';l.strokeText(d.text,lw*.5,15);
+                    l.fillStyle=d.color;l.fillText(d.text,lw*.5,15);
+                    if(cache.size>=300)cache.delete(cache.keys().next().value);
+                    cache.set(key,label);
+                }
+                ctx.drawImage(label,d.x-label.width*.25,d.y-15,label.width*.5,30);
             }
             ctx.restore();
         }

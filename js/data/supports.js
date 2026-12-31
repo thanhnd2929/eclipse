@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DATA: 40 WEAPON SUPPORT SKILLS (S01 – S40, 8 NHÓM A–H)
+ * DATA: 41 WEAPON SUPPORT SKILLS (S01 – S41)
  * ============================================================================
  * Mỗi Support Skill có:
  * - id, code, name, viName, group, groupLabel, color, icon
@@ -88,8 +88,8 @@
             id: 'chain_projectiles', code: 'S09', name: 'Chain Projectiles', viName: 'Bẻ Góc',
             group: 'projectile', color: '#5FA8FF', icon: 'sup_chain',
             compatibleTags: ['projectile', 'chain'], incompatibleTags: [],
-            statPreview: { chainAdd: 2 },
-            desc: 'Projectile nảy sang tối đa +2 mục tiêu gần nhất (không lặp mục tiêu vừa đánh), giảm dần sát thương mỗi nảy.'
+            statPreview: { chainAdd: 5 },
+            desc: 'Thêm 5 lần nảy. Đạn tìm mục tiêu mới trong 420 đơn vị và mạnh thêm 8% mỗi lần nảy.'
         },
         {
             id: 'forking_projectiles', code: 'S10', name: 'Forking Projectiles', viName: 'Tách Mảnh',
@@ -319,6 +319,12 @@
             compatibleTags: ['universal'], incompatibleTags: [],
             statPreview: { execExplodePct: 0.65 },
             desc: 'Mỗi khi hạ 3 quái bằng vũ khí này, xác quái thứ 3 phát nổ gây 65% sát thương diện rộng (không cộng dây chuyền).'
+        }
+        ,{
+            id:'totem_grove',code:'S41',name:'Totem Grove',viName:'Quần Thể Trụ',
+            group:'duration',color:'#92ffe4',icon:'sup_grove',compatibleTags:['totem'],incompatibleTags:[],
+            statPreview:{summonCountAdd:2,damageMult:.85},
+            desc:'Thêm 2 totem. Mỗi trụ gây ít hơn 15% sát thương. Dùng cùng Song Sinh được, áp dụng cả tụ điện.'
         }
     ];
 

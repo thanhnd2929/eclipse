@@ -143,7 +143,7 @@
         }
 
         tryDash(inputX, inputY, engine) {
-            if (this.dead || this.dashCooldownTimer > 0 || this.dashTimer > 0) return false;
+            if (engine.mastery?.chains?.length || this.dead || this.dashCooldownTimer > 0 || this.dashTimer > 0) return false;
             const len = Math.hypot(inputX, inputY);
             if (len > 0.01) {
                 this.dashDirX = inputX / len;
@@ -184,7 +184,8 @@
 
         tryCastUltimate(engine) {
             const maxC = Eclipse.GAME_CONFIG.ULTIMATE.MAX_CHARGE;
-            if (this.dead || this.ultimateCharge < maxC) return false;
+            if (this.dead || this.ultimateCharge < maxC || engine.mastery?.chains?.length) return false;
+            if((this.classId==='starcaller'||this.classId==='razor_dancer')&&!engine.grid.findNearest(this.x,this.y,this.classId==='starcaller'?620:460))return false;
             this.ultimateCharge = 0;
             this.ultimateReadyNotified = false;
             engine.audio.playUltimateCast();
@@ -431,7 +432,10 @@
             const mv = Eclipse.GAME_CONFIG.MOVEMENT;
             let left = dt;
 
-            if (this.dashTimer > 0) {
+            if (engine.mastery?.chains?.length) {
+                // Razor Dancer đang ẩn mình chém liên hoàn: vị trí do chuỗi chém quyết định
+                this.vx = this.vy = 0; this.invulnTimer = Math.max(this.invulnTimer, 0.2); left = 0;
+            } else if (this.dashTimer > 0) {
                 // Tích phân chính xác đường cong lướt: quãng đường bằng nhau ở mọi FPS
                 const step = Math.min(left, this.dashTimer);
                 const dur = Math.max(this.stats.dashDuration, this.dashTimer);

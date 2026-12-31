@@ -36,7 +36,7 @@
         getPerformanceCap(engine) {
             const sp = Eclipse.GAME_CONFIG.SPAWN;
             const q = engine.settings ? engine.settings.graphicsQuality : 'high';
-            if (engine.fps < 38 || q === 'low') return sp.MAX_ENEMIES_LOW;
+            if (q === 'low') return sp.MAX_ENEMIES_LOW;
             if (q === 'medium') return sp.MAX_ENEMIES_MED;
             if (q === 'ultra') return sp.MAX_ENEMIES_ULTRA;
             return sp.MAX_ENEMIES_HIGH;

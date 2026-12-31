@@ -41,6 +41,7 @@
         '....mhccmgmcchm.....','...mchmmgggmmhcm....','....gggmmhmmggg.....','.......mmamm........','.........c..........']
     };
     const glyphs={
+        sunstrike:'M20 3V26 M13 6L18 24 M27 6L22 24 M20 18L23 25L30 28L23 30L20 37L17 30L10 28L17 25Z M7 20L3 28L8 34 M33 20L37 28L32 34',
         astral_censer:'M8 20L20 6L32 20L27 30L20 34L13 30ZM8 20H32M20 6V12M20 15L17 21L20 25L23 21Z',
         reef_trident:'M9 32L30 8M14 12L12 20L20 27L28 25M25 8L31 7L30 13M11 28L14 31',
         crescent_pair:'M19 5Q5 22 25 25Q6 33 6 17Q6 8 19 5ZM21 35Q36 18 16 15Q34 7 34 23Q34 32 21 35Z',

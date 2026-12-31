@@ -8,7 +8,7 @@
  * ========================================================================== */
 (function (E) {
     'use strict';
-    const VERSION = 'eclipse-3.1-net1';
+    const VERSION = 'eclipse-3.2-net2';
     const MAX_PLAYERS = 6;
     const SNAP = 1 / 12, STATE = 1 / 12, HITS = 1 / 15, EVENTS = 1 / 30;
     const LOST_MS = 12000;

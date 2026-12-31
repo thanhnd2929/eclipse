@@ -252,14 +252,14 @@
                     }
                 }
             } else if (ae.id === 'solar_flare') {
-                const count = rank >= 4 ? 4 : (rank >= 3 ? 2 : 1);
-                const r = 95 * (td.radiusMult || 1.0);
-                for (let k = 0; k < count; k++) {
-                    const cluster = k === 0 ? engine.grid.findDensestCluster(player.x, player.y, 480, 120) : null;
-                    const ang = (k * Math.PI * 2) / count;
-                    const tx = cluster ? cluster.x : player.x + Math.cos(ang) * 190;
-                    const ty = cluster ? cluster.y : player.y + Math.sin(ang) * 190;
-                    engine.weaponSystem.cast({sky:'meteor',x:tx,y:ty,radius:r,color:'#ffbc54',arena:true},.68+.13*k,()=>{
+                const targets=Eclipse.SkyCombat.acquire(engine,player.x,player.y,560);
+                const count=(rank>=4?4:rank>=3?2:1)+(player.stats.projectileCount||0);
+                const r=95*(td.radiusMult||1);
+                for(let k=0;targets.length && k<count;k++){
+                    const lock=targets[k%targets.length];
+                    engine.weaponSystem.cast({sky:'meteor',projectile:true,tracking:true,lock,seed:k*73,x:lock.x,y:lock.y,
+                        radius:r,color:'#ffbc54',arena:true},(.68+.13*k)/player.stats.projectileSpeed,z=>{
+                    const tx=z.x,ty=z.y;
                     engine.audio.playExplosion();
                     engine.particles.impact(tx,ty,r,'fire','#ff7b2b');
                     engine.particles.spawnShockwave(tx, ty, r, '#FF623D', 0.38, 5 + rank);

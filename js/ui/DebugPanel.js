@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DebugPanel v3.1 — Công Cụ Debug & Kiểm Thử (F2)
+ * DebugPanel v3.2 — Công Cụ Debug & Kiểm Thử (F2)
  * ============================================================================
  */
 (function (global) {
@@ -36,7 +36,7 @@
 
             this.el.innerHTML = `
                 <div class="dbg-head">
-                    <strong>⚙ DEBUG MODE v3.1 (F2)</strong>
+                    <strong>⚙ DEBUG MODE v3.2 (F2)</strong>
                     <button class="dbg-close" id="dbg-close">✕</button>
                 </div>
                 <div class="dbg-warn">Sử dụng Debug sẽ không lưu vào Kỷ Lục chính thức.</div>

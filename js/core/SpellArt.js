@@ -3,6 +3,7 @@
 (function(E){
     'use strict';
     const tau = Math.PI*2;
+    const haloImages=new Map();
     const unit = v=>Math.max(0,Math.min(1,v));
     const noise = v=>{ const x=Math.sin(v*43.71+15.12)*4375.52; return x-Math.floor(x); };
     function path(c,pts,fill,stroke,width=1){
@@ -19,9 +20,16 @@
     }
     function halo(c,x,y,r,color,alpha=1){
         if(r<1)return;
-        const g=c.createRadialGradient(x,y,0,x,y,r);
-        g.addColorStop(0,color);g.addColorStop(.4,color+'76');g.addColorStop(1,color+'00');
-        c.save();c.globalAlpha*=alpha;disk(c,x,y,r,g);c.restore();
+        let img=haloImages.get(color);
+        if(!img){
+            img=document.createElement('canvas');img.width=img.height=96;
+            const a=img.getContext('2d'),g=a.createRadialGradient(48,48,0,48,48,48);
+            g.addColorStop(0,color);g.addColorStop(.4,color+'76');g.addColorStop(1,color+'00');
+            a.fillStyle=g;a.fillRect(0,0,96,96);
+            if(haloImages.size>64)haloImages.clear();
+            haloImages.set(color,img);
+        }
+        const old=c.globalAlpha;c.globalAlpha*=alpha;c.drawImage(img,x-r,y-r,2*r,2*r);c.globalAlpha=old;
     }
     function blade(c,r,color){
         c.save();c.scale(r/18,r/18);
@@ -57,12 +65,16 @@
         path(c,[-12,3,-9,-10,6,-13,15,0,6,11,-6,9],'#37172a','#ff8b3b',1.5);
         c.restore();
     }
-    function target(c,z,t,hostile=false){
+    function target(c,z,t,hostile=false,low=false){
         const radius=z.radius*(z.supernovaPrimed?1.85:1);
         const color=hostile?'#ff4266':z.color||'#ffb344';
         c.save();c.translate(z.x,z.y);
         // Gentle warnings while a staggered volley is still high in the sky.
         if (!hostile) c.globalAlpha*=.28+.72*unit((.69-z.timer)/.49);
+        if(low&&!hostile){
+            ring(c,radius,color+'b8',1.5);ring(c,radius*(1-t),color+'85',1.1);
+            c.restore();return;
+        }
         halo(c,0,0,radius,color,.12+t*.14);
         c.rotate(t*.8);
         ring(c,radius,color,1.6);
@@ -76,7 +88,7 @@
     }
     function fall(c,z,t,h,hostile,low,reduced){
         const sword=z.sky==='sword', spear=z.sky==='spear';
-        const seed=Math.abs(Math.floor(z.x*.43+z.y*.73));
+        const seed=z.seed??Math.abs(Math.floor(z.x*.43+z.y*.73));
         const angle=spear?.22:sword?0:(.24+noise(seed)*.32)*(seed%3?1:-1);
         const altitude=(reduced?125:Math.min(h*.73,580))*(1-t*t*.7-t*.3);
         const size=(sword?17:Math.min(34,Math.max(16,z.radius*.24)))*(.57+.5*t);
@@ -95,6 +107,8 @@
     function air(c,e){
         const low=e.particles.reducedEffects, reduced=e.settings.reducedMotion;
         function draw(z,hostile) {
+            if(z.waiting)return;
+            if(z.sun){E.SkyCombat.shaft(c,z,e);return;}
             if(z.kind!=='meteor' && !z.sky) return;
             if (Math.abs(z.x-e.camX)>e.viewWidth*.5+380 || Math.abs(z.y-e.camY)>e.viewHeight*1.6) return;
             const flight=Math.min(z.maxTimer,z.sky==='sword'?.6:.8);
@@ -114,6 +128,13 @@
         const color=voidWell?'#bb7dff':toxin?'#aceb5e':'#ff813b';
         c.save();c.translate(z.x,z.y);
         if(toxin && z.weaponId==='briar_seed')c.globalAlpha*=.55;
+        if(low&&!voidWell){
+            disk(c,0,0,r,toxin?'#8ef43f16':'#ff642019');
+            ring(c,r,color+'96',1.6);
+            c.rotate(.31*time+z.x);
+            for(let k=0;k<3;k++){c.rotate(tau/3); ring(c,r*.86,color+'67',3,.09,.45);}
+            c.restore();return;
+        }
         const g=c.createRadialGradient(0,0,1,0,0,r);
         g.addColorStop(0,voidWell?'#070414f5':color+'16');g.addColorStop(.8,color+'43');g.addColorStop(1,color+'10');
         disk(c,0,0,r,g);ring(c,r,color+'a0',1.4);
@@ -148,7 +169,7 @@
         const color=z.color;
         c.save();c.translate(z.x,z.y);
         c.globalAlpha*=1-t*t;
-        if(!dim)halo(c,0,0,r*(.35+t*.95),color,(1-t)**2*.88);
+        if(!dim&&!low)halo(c,0,0,r*(.35+t*.95),color,(1-t)**2*.88);
         if (fire && !dim) {
             const u=unit(t*2.6);
             c.save();c.globalAlpha*=(1-u);

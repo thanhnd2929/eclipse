@@ -239,6 +239,7 @@
         }else if(z.style==='cut'){
             const dx=z.x0-z.x,dy=z.y0-z.y,l=Math.hypot(dx,dy);
             const col=z.ult?'#d08aff':'#ff4d96',r=z.last?89:64;
+            if(l>18&&low){path(c,[dx,dy,0,0],null,'#ff91c4',2.4*f);}
             if(l>18&&!low){
                 const ox=-dy/l*z.flip,oy=dx/l*z.flip;
                 // A ribbon connects the previous silhouette and the next cut.
@@ -249,7 +250,7 @@
                 }
             }
             const ghost=g.sprites.get('class_razor_dancer');
-            if(ghost&&!low){
+            if(ghost&&(!low||t<.39)){
                 const len=17+ease(t)*57;
                 c.save();c.globalAlpha*=f*.86;c.translate(Math.cos(a)*len,Math.sin(a)*len);
                 c.globalCompositeOperation='lighter';

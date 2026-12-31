@@ -316,7 +316,7 @@
 
             // Lực tách nhẹ
             let sepX = 0, sepY = 0;
-            const neighbors = engine.grid.queryRadius(this.x, this.y, this.radius * 2.1, engine._sepScratch);
+            const neighbors = engine.grid.queryRadius(this.x, this.y, this.radius * 2.1, engine._sepScratch, 6);
             this._nearAlliesCount = neighbors.length;
             const maxChecks = Math.min(neighbors.length, 6);
             for (let i = 0; i < maxChecks; i++) {

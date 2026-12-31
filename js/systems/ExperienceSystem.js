@@ -28,7 +28,7 @@
             this.pendingLevelUps = 0;
             this.totalExpEarned = 0;
             this.orbs = [];
-            this.expHistory = []; // Đo EXP/phút thực tế (cửa sổ 60s)
+            this.expHistory = []; this.expHead=0; this.expWindow=0; // Đo EXP/phút thực tế (cửa sổ 60s)
             this.expPerMinute = 0;
         }
 
@@ -43,7 +43,7 @@
             const tSec = survivalSec || 0;
             this.exp += gained;
             this.totalExpEarned += gained;
-            this.expHistory.push({ t: tSec, v: gained });
+            this.expHistory.push({ t: tSec, v: gained });this.expWindow+=gained;
 
             let levelsGained = 0;
             while (this.exp >= this.requiredExp) {
@@ -127,11 +127,13 @@
         updateOrbs(dt, player, survivalSec) {
             // Cập nhật EXP/phút (cửa sổ 60s gần nhất)
             const cutoff = (survivalSec || 0) - 60;
-            while (this.expHistory.length > 0 && this.expHistory[0].t < cutoff) {
-                this.expHistory.shift();
+            while (this.expHead < this.expHistory.length && this.expHistory[this.expHead].t < cutoff)
+                this.expWindow-=this.expHistory[this.expHead++].v;
+            if(this.expHead>512 && this.expHead*2>=this.expHistory.length){
+                this.expHistory=this.expHistory.slice(this.expHead); this.expHead=0;
             }
-            let sum60 = 0;
-            for (let i = 0; i < this.expHistory.length; i++) sum60 += this.expHistory[i].v;
+            const sum60=Math.max(0,this.expWindow);
+
             const span = Math.max(10, Math.min(60, survivalSec || 10));
             this.expPerMinute = (sum60 / span) * 60;
 
@@ -185,7 +187,7 @@
             this.pendingLevelUps = s.pendingLevelUps || 0;
             this.totalExpEarned = s.totalExpEarned || 0;
             this.orbs = [];
-            this.expHistory = [];
+            this.expHistory = []; this.expHead=0; this.expWindow=0;
         }
     }
 

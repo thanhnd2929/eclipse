@@ -5,18 +5,18 @@
     const characters = [
         ['starcaller','STARCALLER','Sứ Giả Sao Rơi','#ff9855','#ffedb3','astral_censer',
             'Hỏa • Thiên thạch • Thiêu đốt','Sao sụp đổ','Mỗi thiên thạch trúng địch tích một tàn tinh. Đủ 3, ngôi sao hút quái rồi phát nổ. Đánh địch đang cháy mạnh hơn 25%.',
-            'Vũ khúc sao băng','Gọi 9 thiên thạch theo vòng xoắn thu vào tâm đàn quái, để lại biển lửa.',
+            'Vũ khúc sao băng','Gọi 9 thiên thạch bám theo đàn địch, đổi mục tiêu khi địch chết. Hưởng bổ trợ đạn của Lư Hương Tinh Tú.',
             [134,.9,12,15,1.03,.11,218],{areaOfEffect:1.08}],
         ['tide_warden','TIDE WARDEN','Hộ Vệ Thủy Triều','#45dfce','#c5fff7','reef_trident',
             'Băng • Đẩy lùi • Chống chịu','Triều dâng','Tích 3 lần quét trúng, lướt để chặn đạn và đóng băng quanh điểm đáp. Mỗi lần lướt tạo khiên bằng 8% máu tối đa.',
             'Đại hồng thủy','Ba đợt thủy triều đẩy lùi, đóng băng kẻ địch và cuốn trôi đạn thường.',
             [195,1.55,32,16,.96,.08,207],{damageReduction:.04}],
         ['razor_dancer','RAZOR DANCER','Vũ Công Nguyệt Đao','#fc82b9','#ffe2ef','crescent_pair',
-            'Sát thủ • Phân thân • Chém liên hoàn','Nguyệt ảnh','Mỗi lần song đao trúng đích tích một ấn, tối đa 5. Lướt để bóng chém 1 lần cộng số ấn và tăng 25 điểm % chí mạng trong 1,2 giây. Tiêu đủ 5 ấn hồi ngay 1 giây lướt.',
-            'Tàn nguyệt liên sát','Phân thân chém 8 nhát giữa đàn quái, tung hai vòng đao xuyên địch rồi thu về.',
+            'Sát thủ • Phân thân • Chém liên hoàn','Nguyệt ảnh','Đao nhẹ đặt ấn lên địch trong 6 giây. Lướt để biến mất và chém chí mạng từng kẻ mang ấn, tối đa 5 mục tiêu, rồi chém kết thúc. Đủ 5 ấn hồi 1 giây lướt.',
+            'Tàn nguyệt liên sát','Ẩn mình, nhảy chém 8 nhát ưu tiên địch mang ấn. Hai vòng đao nhẹ đặt thêm ấn.',
             [128,.65,9,13,1.16,.17,249],{evasion:.13,critDamageBonus:.75}],
         ['thorn_seer','THORN SEER','Tiên Tri Gai Độc','#a6e469','#ecffb9','briar_seed',
-            'Triệu hồi • Totem • Độc','Rừng canh giữ','Hai totem tự nhắm và bắn thay bạn. Lướt để trồng lại trụ cũ nhất gần điểm đáp và ra lệnh khai hỏa. Hạ địch trúng độc hồi 2 máu mỗi 0,25 giây.',
+            'Triệu hồi • Totem • Độc','Rừng canh giữ','Khởi đầu 2 trụ, thêm 1 ở cấp 3, 6, 9, 12 theo cấp nhân vật hoặc Trụ Gai cao hơn. Lướt để trồng lại trụ cũ nhất gần điểm đáp và ra lệnh khai hỏa. Hạ địch trúng độc hồi 2 máu mỗi 0,25 giây.',
             'Cổ thụ thức giấc','Triệu hồi Cổ Thụ trong 6 giây. Các trụ trói địch quanh gốc, bắn chùm gai với tốc độ tăng 68%.',
             [151,1.1,14,14,1.0,.1,222],{duration:1.2}],
         ['sun_lancer','SUN LANCER','Thương Sĩ Bình Minh','#ffd367','#fff4bf','daybreak_pike',
@@ -46,18 +46,18 @@
             desc,milestones:{4:'Lv4: '+m4,8:'Lv8: '+m8,12:'Lv12 AWAKENING: '+m12},starfall:true};
         E.WEAPONS.push(w);E.WEAPON_MAP[id]=w;
     }
-    weapon('astral_censer','Astral Censer','Lư Hương Tinh Tú','fire','#ff9855',38,7.4,1.52,530,'area explosion magic spell dot',
+    weapon('astral_censer','Astral Censer','Lư Hương Tinh Tú','fire','#ff9855',38,7.4,1.52,530,'projectile area explosion magic spell dot',
         'Thiên thạch nhắm vào hướng di chuyển của cụm quái và đốt cháy điểm rơi.',
         'Thêm một sao băng bên sườn.','Thiên thạch vỡ ra 6 mảnh lửa.','Ba ngôi sao rơi nối tiếp, tăng bán kính nổ.');
     weapon('reef_trident','Reef Trident','Đinh Ba San Hô','cold','#45dfce',28,6.1,1.05,250,'area magic spell',
         'Quét sóng nước hình quạt về phía kẻ địch, đẩy lùi và tích băng.',
         'Mở rộng góc sóng.','Sóng rút gây thêm một lần sát thương.','Sóng lan ra mọi hướng.');
     weapon('crescent_pair','Crescent Pair','Song Đao Trăng Khuyết','physical','#fc82b9',17,4.25,1.06,358,'projectile attack',
-        'Hai nguyệt đao xuyên kẻ địch rồi bay ngược về người chơi.',
+        'Hai nguyệt đao bay khứ hồi, gây sát thương nhẹ để đánh dấu mục tiêu cho Liên Sát.',
         'Thêm lưỡi đao thứ ba.','Đường về giữ 90% sát thương.','Năm nguyệt đao tỏa rộng, tăng hai lượt xuyên.');
-    weapon('briar_seed','Briar Totem','Trụ Gai Độc','poison','#a6e469',21,4.85,.88,470,'summon projectile area magic spell dot duration',
+    weapon('briar_seed','Briar Totem','Trụ Gai Độc','poison','#a6e469',21,4.85,.88,470,'totem summon projectile area magic spell dot duration',
         'Triệu hồi hai trụ tự nhắm và bắn hạt gai độc. Hạt nở thành vùng độc lúc trúng địch. Trụ mọc lại khi hết hạn hoặc ở quá xa.',
-        'Thêm trụ thứ ba.','Tăng bán kính và thời gian vùng độc.','Trụ thứ tư xuất hiện. Hạt gai trói quái thường.');
+        'Từ cấp 3 có ít nhất ba trụ.','Từ cấp 6 có ít nhất bốn trụ. Vùng độc rộng và lâu hơn.','Sáu trụ cơ bản. Hạt gai trói quái thường.');
     weapon('daybreak_pike','Daybreak Pike','Giáo Rạng Đông','physical','#ffd367',29,6.0,.83,350,'projectile attack',
         'Phóng một mũi giáo nhanh xuyên thẳng hàng quái.',
         'Tăng 3 lượt xuyên.','Bắn thêm một mũi sau 0,12 giây.','Mỗi ngọn giáo bùng sáng khi trúng địch.');
@@ -73,11 +73,14 @@
     weapon('cursed_arsenal','Cursed Arsenal','Kho Chú Cụ','physical','#b9c9b4',27,6.0,.8,235,'area attack',
         'Luân phiên ba chú cụ: katana chém vòng cung, giáo xích đâm xuyên hàng, côn tam khúc quét quanh người.',
         'Tăng 20% tầm đánh của cả ba chú cụ.','Mỗi đòn đánh thêm một nhát dội bằng 55% sát thương.','Đòn côn tung cả ba chú cụ cùng lúc.');
+    weapon('sunstrike','Sunstrike','Thiên Quang Phán Quyết','fire','#ffdb76',66,13.5,3.35,610,'magic spell area explosion dot',
+        'Cột sáng bám theo đầu địch trong 2 giây rồi nổ. Ưu tiên boss và Elite. Mục tiêu chính chịu gấp đôi sát thương.',
+        'Bán kính nổ tăng lên 132.','Khóa 2 mục tiêu cùng lúc.','Ba cột sáng giáng cùng lúc.');
     weapon('cinder_mortar','Cinder Mortar','Pháo Than Hồng','fire','#ff7656',31,7.2,1.53,535,'projectile attack explosion',
         'Đạn pháo vỡ thành quầng lửa khi chạm địch.',
         'Vụ nổ rộng hơn.','Kích hoạt thiêu đốt.','Bắn liên thanh ba quả.');
-    weapon('storm_totem','Storm Totem','Trụ Lôi Thạch','lightning','#76caff',24,5,1.86,475,'magic spell area',
-        'Dựng trụ điện ở điểm đông quái, giật ba nhịp quanh tâm.',
+    weapon('storm_totem','Storm Totem','Trụ Lôi Thạch','lightning','#76caff',24,5,1.86,475,'totem summon duration magic spell area',
+        'Đặt tụ điện tại cụm quái. Tụ là totem, đánh ba nhịp sét và nhận bổ trợ triệu hồi.',
         'Thêm một nhịp sét.','Gây trạng thái sốc.','Hai trụ điện cùng hoạt động.');
     weapon('ivory_fan','Ivory Fan','Quạt Ngà','physical','#ffcbb9',14,3.7,1.14,405,'projectile attack bleeding',
         'Bắn quạt xương theo cung rộng, gây chảy máu.',

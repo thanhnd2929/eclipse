@@ -163,6 +163,7 @@
 
             return {
                 // OFFENSIVE
+                vows:mods.vows||null,
                 baseDamage: base.baseDamage,
                 flatPhysicalDamage: base.flatPhysicalDamage + mods.flatPhysicalDamage,
                 increasedDamage: totalIncreasedDamage,

@@ -7,7 +7,7 @@
     const col = (s, d = '#ffffff') => (typeof s === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(s) ? s : d);
     const txt = (s, n = 160) => String(s == null ? '' : s).replace(/[<>&"'`]/g, '').slice(0, n);
     const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
-    const ZONES = ['death_bell_wave', 'meteor', 'cast', 'black_hole', 'burning', 'venom', 'fissure'];
+    const ZONES = ['death_bell_wave', 'meteor', 'cast', 'black_hole', 'burning', 'venom', 'fissure', 'relay'];
 
     /** Gói trạng thái người chơi của máy này để gửi cho đồng đội */
     function pack(g, shots, extra) {
@@ -24,9 +24,10 @@
             fx: m.effects.slice(-14),
             pr: w.projectilePool.active.slice(-shots).map((q) => [q.x, q.y, q.vx, q.vy, q.radius, q.color, q.shape,
                 q.weaponId, +!!q.returning, q.life, q.maxLife, q.explodeRadius, q.distTraveled, +!!q.homing]),
-            z: w.zones.filter((z) => ZONES.includes(z.kind)).slice(-24).map((z) => ({
+            z: w.zones.filter((z) => ZONES.includes(z.kind) && !z.hidden && !z.waiting).slice(-24).map((z) => ({
                 kind: z.kind, x: z.x, y: z.y, radius: z.radius, color: z.color, timer: z.timer, maxTimer: z.maxTimer,
-                sky: z.sky, hidden: z.hidden, weaponId: z.weaponId, returning: z.returning, life: z.life, maxLife: z.maxLife
+                sky: z.sky, hidden: z.hidden, weaponId: z.weaponId, returning: z.returning, life: z.life, maxLife: z.maxLife,
+                sun: z.sun ? 1 : undefined, seed: z.seed
             })),
             su: w.summons.slice(-20).map((s) => [s.x, s.y, s.radius, s.color]),
             ...extra
@@ -94,7 +95,8 @@
             }));
             ws.zones = list(d.z, 24).filter((z) => z && ZONES.includes(z.kind)).map((z) => ({
                 ...z, x: num(z.x), y: num(z.y), radius: Math.max(1, num(z.radius, 20)), color: col(z.color, '#ff8a4c'),
-                timer: num(z.timer), maxTimer: Math.max(0.01, num(z.maxTimer, 1)), render: null
+                timer: num(z.timer), maxTimer: Math.max(0.01, num(z.maxTimer, 1)), sun: !!z.sun, seed: z.seed == null ? undefined : num(z.seed),
+                render: z.sun ? E.SkyCombat.circle : z.kind === 'relay' ? E.StarfallCombat.totem : null
             }));
             ws.summons = list(d.su, 20).map((s) => ({ x: num(s[0]), y: num(s[1]), radius: Math.max(1, num(s[2], 10)), color: col(s[3]) }));
             this.mastery = new E.ClassMechanics(this, { ...(d.m || {}), id: this.classId });
@@ -164,7 +166,7 @@
                 ctx.beginPath(); ctx.arc(x, y, r + 6, 0, TAU); ctx.stroke();
                 if (this.shield > 0) { ctx.strokeStyle = '#5CD6FF'; ctx.beginPath(); ctx.arc(x, y, r + 10, 0, TAU); ctx.stroke(); }
                 ctx.globalAlpha = this.busy ? 0.55 : 1;
-                if (spr) ctx.drawImage(spr, x - size / 2, y - size / 2, size, size);
+                if (spr && !this.mastery.chains.length) ctx.drawImage(spr, x - size / 2, y - size / 2, size, size);
                 ctx.globalAlpha = 1;
                 ctx.fillStyle = 'rgba(11,13,20,0.9)'; ctx.fillRect(x - 20, y + 25, 40, 5);
                 ctx.fillStyle = this.color; ctx.fillRect(x - 20, y + 25, 40 * Math.max(0, Math.min(1, this.hp / this.stats.maxHp)), 5);

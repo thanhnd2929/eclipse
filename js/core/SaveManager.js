@@ -29,6 +29,7 @@
             settings: defSettings,
             bestTimeOverall: 0,
             classRecords: {},
+            hall:{},
             history: [],
             unlockedSynergies: [],
             awakenedSynergies: [],
@@ -44,6 +45,15 @@
     class SaveManager {
         constructor() {
             this.data = this.load();
+            if(!this.data.hall || typeof this.data.hall!=='object')this.data.hall={};
+            // A recorded best is already a completed (non-debug) game from v3.1.
+            for(const [id,rec] of Object.entries(this.data.classRecords)){
+                if(rec.bestTime>=900 && !this.data.hall[id] && Eclipse.CLASS_MAP[id]){
+                    const row=this.data.history.find(r=>r.classId===id&&!r.debugUsed&&r.time===rec.bestTime);
+                    this.data.hall[id]={best:rec.bestTime,clears:1,level:row?.level||0,bosses:row?.bosses||0,
+                        map:row?.mapName||'',unlocked:[],pin:null};
+                }
+            }
         }
 
         load() {
@@ -73,9 +83,9 @@
         save() {
             try {
                 if (typeof localStorage === 'undefined') return;
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));this.storageWarning=false;
             } catch (e) {
-                // Bỏ qua nếu môi trường không cho ghi storage
+                this.storageWarning=true;
             }
         }
 
@@ -141,6 +151,20 @@
             this.save();
         }
 
+        unlock(id,key){
+            const h=this.data.hall[id],item=Eclipse.WEAPON_MAP[key]||Eclipse.BUFF_MAP[key];
+            if(!h||!item?.legacy||item.exclusiveClass!==id||h.unlocked.includes(key))return false;
+            h.unlocked.push(key);
+            if(!h.pin)h.pin=key;
+            this.save();return true;
+        }
+
+        pin(id,key){
+            const h=this.data.hall[id];
+            if(!h||!h.unlocked.includes(key))return false;
+            h.pin=h.pin===key?null:key;this.save();return true;
+        }
+
         recordRun(summary) {
             if (!summary) return;
             this.data.activeRun = null;
@@ -179,6 +203,15 @@
                     this.data.bestTimeOverall = summary.survivalTime;
                 }
                 const cid = summary.classId;
+                if(summary.survivalTime>=900 && Eclipse.CLASS_MAP[cid]){
+                    const h=this.data.hall[cid]||(this.data.hall[cid]={best:0,clears:0,unlocked:[],pin:null});
+                    h.clears++;
+                    if(summary.survivalTime>=h.best){
+                        h.best=summary.survivalTime;h.map=summary.mapName;h.level=summary.level;
+                        h.bosses=summary.bosses;h.kills=summary.kills;
+                        h.gear=(summary.weapons||[]).map(w=>({id:w.id,level:w.level}));
+                    }
+                }
                 const rec = this.data.classRecords[cid] || {
                     bestTime: 0, bestLevel: 0, bestKills: 0, bestPeakDps: 0, runs: 0
                 };

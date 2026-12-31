@@ -30,6 +30,9 @@
             this.killsByWeapon = Object.create(null);
             this.dpsByWeapon = Object.create(null);
             this.samples = [];
+            this.lastSample = Object.create(null);
+            this.rolling = Object.create(null);
+            this.windowTotal = 0;
             this.sampleHead = 0;
 
             this.comboCount = 0;
@@ -51,7 +54,15 @@
             if (isDirectHit !== false) {
                 this.hitsByWeapon[key] = (this.hitsByWeapon[key] || 0) + 1;
             }
-            this.samples.push({ t: combatTimeSec, dmg: effectiveDmg, weaponId: key });
+            // Aggregate equal timestamps only. The trailing 10 s window remains exact.
+            const last=this.lastSample[key];
+            if (last && last.t===combatTimeSec) last.dmg+=effectiveDmg;
+            else {
+                const row={t:combatTimeSec,dmg:effectiveDmg,weaponId:key};
+                this.lastSample[key]=row;this.samples.push(row);
+            }
+            this.windowTotal+=effectiveDmg;
+            this.rolling[key]=(this.rolling[key]||0)+effectiveDmg;
         }
 
         recordKill(isElite, isBoss, killerWeaponId, combatTimeSec) {
@@ -99,25 +110,21 @@
             const windowSec = Eclipse.GAME_CONFIG.LIMITS.DPS_WINDOW_SEC || 10.0;
             const cutoff = combatTimeSec - windowSec;
             while (this.sampleHead < this.samples.length && this.samples[this.sampleHead].t < cutoff) {
-                this.sampleHead++;
+                const old=this.samples[this.sampleHead++];
+                this.windowTotal-=old.dmg;
+                this.rolling[old.weaponId]-=old.dmg;
+                if(this.lastSample[old.weaponId]===old)this.rolling[old.weaponId]=0;
             }
-            if (this.sampleHead > 768) {
-                this.samples = this.samples.slice(this.sampleHead);
-                this.sampleHead = 0;
+            if(this.sampleHead>1024 && this.sampleHead*2>=this.samples.length){
+                this.samples=this.samples.slice(this.sampleHead);
+                this.sampleHead=0;
             }
-
-            let windowTotal = 0;
-            const perW = Object.create(null);
-            for (let i = this.sampleHead; i < this.samples.length; i++) {
-                const s = this.samples[i];
-                windowTotal += s.dmg;
-                perW[s.weaponId] = (perW[s.weaponId] || 0) + s.dmg;
-            }
+            if(this.sampleHead===this.samples.length)this.windowTotal=0;
+            const windowTotal=Math.max(0,this.windowTotal), perW=this.rolling;
             const denom = Math.min(windowSec, Math.max(1.0, combatTimeSec));
             this.currentDps = windowTotal / denom;
             if (this.currentDps > this.peakDps) this.peakDps = this.currentDps;
 
-            this.dpsByWeapon = Object.create(null);
             for (const k in perW) this.dpsByWeapon[k] = perW[k] / denom;
         }
 

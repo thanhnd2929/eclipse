@@ -70,17 +70,20 @@
             return (1 + 0.052 * Math.min(5, m) + 0.32 * Math.log1p(Math.max(0, m - 5) / 3)) * (1 + this.bonus.speed/100);
         }
 
-        offer() {
-            if (!this.draft.length) {
-                const ids = edicts.map(d => d.id);
-                while (this.draft.length < 3) this.draft.push(ids.splice(Math.floor(Math.random()*ids.length),1)[0]);
+        // Roll exactly once, before showing the animation. Save and continue
+        // keep the same winner. A v3.1 three-card draft is resolved only once.
+        roll(){
+            if(this.draft.length!==1 || !edicts.some(d=>d.id===this.draft[0])){
+                const valid=this.draft.filter(id=>edicts.some(d=>d.id===id));
+                const ids=valid.length?valid:edicts.map(d=>d.id);
+                this.draft=[ids[Math.floor(Math.random()*ids.length)]];
             }
-            return this.draft.map(id => edicts.find(d=>d.id === id));
+            return edicts.find(d=>d.id===this.draft[0]);
         }
 
-        choose(index, enemies) {
-            const id = this.draft[index];
-            if (!id) return;
+        resolveRoll(enemies) {
+            const id = this.draft[0];
+            if (this.draft.length!==1 || !edicts.some(d=>d.id===id))return;
             this.edictLog.push({level:this.nextEdictLevel, id});
             this.nextEdictLevel += 10;
             this.draft = [];

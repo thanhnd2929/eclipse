@@ -20,7 +20,7 @@
         }
 
         reset() {
-            this.nextUid = 1;
+            this.profileCache=Object.create(null);this.nextUid = 1;
             this.inventory = [];         // [{ uid, supportId, equippedWeaponId: null | string, socketIndex: -1 }]
             this.weaponSockets = Object.create(null); // { weaponId: [uid|null, uid|null, uid|null, uid|null, uid|null] }
             this.nextRewardSec = Eclipse.GAME_CONFIG.SUPPORT_REWARD.FIRST_SEC; // 00:45
@@ -73,7 +73,7 @@
         }
 
         hasSupportEquipped(weaponId, supportId) {
-            return this.getEquippedSupportIds(weaponId).indexOf(supportId) !== -1;
+            return this.computeWeaponSupportProfile(weaponId).has(supportId);
         }
 
         hasSupportOnAnyWeapon(supportId) {
@@ -168,6 +168,7 @@
                 }
             }
 
+            this.profileCache=Object.create(null);
             targetSockets[socketIndex] = item.uid;
             item.equippedWeaponId = weaponId;
             item.socketIndex = socketIndex;
@@ -178,6 +179,7 @@
             const sockets = this.ensureWeaponSockets(weaponId);
             const uid = sockets[socketIndex];
             if (!uid) return false;
+            delete this.profileCache[weaponId];
             sockets[socketIndex] = null;
             const item = this.getItemByUid(uid);
             if (item) {
@@ -200,6 +202,7 @@
          * Có thể truyền `overrideSocket = { index, supportId }` để tính Preview Trước/Sau!
          */
         computeWeaponSupportProfile(weaponId, overrideSocket) {
+            if(!overrideSocket && this.profileCache[weaponId])return this.profileCache[weaponId];
             const sockets = this.ensureWeaponSockets(weaponId);
             const ids = [];
             for (let i = 0; i < sockets.length; i++) {
@@ -229,7 +232,7 @@
             if (has('apex_hunter')) { dmgMult *= 0.92; dmgVsEliteBossMult *= 1.28 / 0.92; }
             if (has('multiple_projectiles')) { projCountAdd += 2; dmgMult *= 0.62; }
             if (has('piercing_projectiles')) { pierceAdd += 3; }
-            if (has('chain_projectiles')) { chainAdd += 2; }
+            if (has('chain_projectiles')) { chainAdd += 5; }
             if (has('spiral_projectiles')) { projSpeedMult *= 0.85; areaMult *= 1.25; }
             if (has('point_blank')) { rangeMult *= 0.80; }
             if (has('focused_beam')) { areaMult *= 0.70; }
@@ -239,12 +242,13 @@
             if (has('living_area')) { durationMult *= 0.80; }
             if (has('extended_duration')) { durationMult *= 1.45; cooldownMult *= 1.15; }
             if (has('swift_affliction')) { durationMult *= 0.70; }
+            if(has('totem_grove')){summonAdd+=2;dmgMult*=.85;}
             if (has('twin_summon')) { summonAdd += 1; dmgMult *= 0.78; }
             if (has('predator_command')) { dmgVsEliteBossMult *= 1.15; }
             if (has('expanding_orbit')) { areaMult *= 1.25; }
             if (has('reverse_orbit')) { attackSpeedMult *= 1.15; }
 
-            return {
+            const profile = {
                 ids,
                 has,
                 dmgMult,
@@ -261,6 +265,8 @@
                 armorPenAdd,
                 rangeMult
             };
+            if(!overrideSocket)this.profileCache[weaponId]=profile;
+            return profile;
         }
 
         /**

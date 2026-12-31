@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * AUTOMATED UNIT TEST SUITE v3.1 — ECLIPSE: THE ENDLESS NIGHT
+ * AUTOMATED UNIT TEST SUITE v3.2 — ECLIPSE: THE ENDLESS NIGHT
  * Bao phủ đầy đủ TEST 01 – TEST 10 trong bản cập nhật Major Overhaul!
  * ============================================================================
  */
@@ -22,12 +22,12 @@
         if (Math.abs(a - b) > (eps || 1e-6)) throw new Error((msg || 'Not close') + ` (got ${a}, expected ${b})`);
     }
 
-    // 1. DATA COMPLETENESS v3.1
-    test('Data Completeness v3.1: 15 Classes, 39 Weapons, 36 Passives, 40 Supports, 28 Synergies, 12 Maps, 6 Arena Effects, 14 Enemies, 5 Bosses', () => {
+    // 1. DATA COMPLETENESS v3.2
+    test('Data Completeness v3.2: 15 Classes, 220 Weapons, 397 Passives, 41 Supports, 28 Synergies, 12 Maps, 6 Arena Effects, 14 Enemies, 5 Bosses', () => {
         assert(Eclipse.CLASSES.length === 15, 'Expected 15 classes');
-        assert(Eclipse.WEAPONS.length === 39, 'Expected 39 weapons, got ' + Eclipse.WEAPONS.length);
-        assert(Eclipse.BUFFS.length === 36, 'Expected 36 passives, got ' + Eclipse.BUFFS.length);
-        assert(Eclipse.SUPPORTS.length === 40, 'Expected 40 supports, got ' + Eclipse.SUPPORTS.length);
+        assert(Eclipse.WEAPONS.length === 220, 'Expected 220 weapons, got ' + Eclipse.WEAPONS.length);
+        assert(Eclipse.BUFFS.length === 397, 'Expected 397 passives, got ' + Eclipse.BUFFS.length);
+        assert(Eclipse.SUPPORTS.length === 41, 'Expected 41 supports, got ' + Eclipse.SUPPORTS.length);
         assert(Eclipse.SYNERGIES.length === 28, 'Expected 28 synergies, got ' + Eclipse.SYNERGIES.length);
         assert(Eclipse.MAPS.length === 12, 'Expected 12 maps, got ' + Eclipse.MAPS.length);
         assert(Eclipse.ARENA_EFFECTS.length === 6, 'Expected 6 arena effects');
@@ -237,11 +237,11 @@
         assert(calls <= 2 && bus.blockedRecursiveCalls > 0, 'Infinite trigger loop must be blocked');
     });
 
-    test('Starfall — 6 class kits and 4 shared weapons', () => {
+    test('Starfall — 6 class kits and 5 shared weapons', () => {
         const cls=Eclipse.CLASSES.filter(c=>c.starfall);
         assert(cls.length===9 && new Set(cls.map(c=>c.weaponId)).size===9,'Unique kits');
         cls.forEach(c=>assert(Eclipse.WEAPON_MAP[c.weaponId].exclusiveClass===c.id,'Starter weapon'));
-        assert(Eclipse.WEAPONS.filter(w=>w.starfall && !w.exclusiveClass).length===4,'Shared pool');
+        assert(Eclipse.WEAPONS.filter(w=>w.starfall && !w.exclusiveClass).length===5,'Shared pool');
     });
 
     test('Starfall — Pursuit continues between tiers and beyond 30 minutes', () => {
@@ -251,20 +251,19 @@
         assert(t.pursuitAt(360)-t.pursuitAt(300)>t.pursuitAt(300)-t.pursuitAt(240),'Surge at 5 min');
     });
 
-    test('Starfall — Unique draft, resume, live and future enemies, no healing, legacy saves', () => {
+    test('Starfall — Random edict, resume, live and future enemies, no healing, legacy saves', () => {
         const t=new Eclipse.EnemyTierSystem(), old=new Eclipse.EnemyTierSystem();
-        const draft=t.offer().map(d=>d.id);
-        assert(new Set(draft).size===3,'Three options');
+        const d=t.roll();assert(d && t.draft.length===1);
         old.importState(t.exportState(),10);
-        assert(old.offer().map(d=>d.id).join()===draft.join(),'Do not reroll');
+        assert(old.roll().id===d.id,'Do not reroll');
         old.importState({currentTierIndex:2},34);
         assert(old.nextEdictLevel===40,'Legacy saves should start at next milestone');
         const make=()=>new Eclipse.Enemy('hollow',0,0,0,false,null,false,t.getTierModifiers());
         const e=make(), base=e.maxHp;
         e.hp*=.25;
         for(let i=0;i<2;i++){
-            t.draft=['vitality','chase','horde'];
-            t.choose(0,[e]);
+            t.draft=['vitality'];
+            t.resolveRoll([e]);
             assert(e.maxHp===Math.round(base*(1+(i+1)*.18)) && e.hp/e.maxHp===.25,'Additive buffs, same health ratio');
             assert(e.maxHp===make().maxHp,'Spawn stats');
         }
@@ -295,6 +294,70 @@
         assert(hits===1 && !w.zones.length,'Impact once');
     });
 
+    test('3.2 — 15 bộ sưu tập, đúng chủ sở hữu và 540 mã khác biệt',()=>{
+        const ids=new Set();
+        for(const hero of Eclipse.CLASSES){
+            const set=Eclipse.Legacies[hero.id];
+            assert(set.weapons.length===12&&set.buffs.length===24);
+            for(const d of [...set.weapons,...set.buffs]){
+                assert(d.exclusiveClass===hero.id&&d.legacy);
+                assert(!ids.has(d.id));ids.add(d.id);
+            }
+        }
+        assert(ids.size===540);
+    });
+    test('3.2 — Vũ khí bị khóa, mở đúng class, ghim, lọc phần thưởng',()=>{
+        const list=Eclipse.Legacies.starcaller;
+        const s=Object.create(Eclipse.SaveManager.prototype);
+        s.data={hall:{starcaller:{unlocked:[]}}};s.save=()=>{};
+        assert(!s.unlock('starcaller',Eclipse.Legacies.chronist.weapons[0].id));
+        const w=list.weapons[2],b=list.buffs[5];
+        assert(s.unlock('starcaller',w.id)&&s.unlock('starcaller',b.id));
+        assert(!s.unlock('starcaller',b.id));s.pin('starcaller',b.id);
+        const r=new Eclipse.CardRollSystem();r.save=s;
+        const ws=new Eclipse.WeaponSystem(),bs=new Eclipse.BuffSystem(),player={stats:{},classId:'starcaller'};
+        const pool=()=>r.buildCandidatePool(player,ws,bs).filter(k=>k.def.legacy);
+        assert(pool().length===2);
+        assert(r.rollChoices({player,weaponSystem:ws,buffSystem:bs,level:2})[0].id===b.id);
+        player.classId='chronist';assert(!pool().length);
+    });
+    test('3.2 — Không hạ mật độ quái vì FPS, 6 trụ cơ bản cộng 3 trụ bổ trợ',()=>{
+        const sm=new Eclipse.SpawnManager(),g={fps:60,settings:{graphicsQuality:'high'}};
+        const n=sm.getPerformanceCap(g);g.fps=22;assert(n===540&&sm.getPerformanceCap(g)===n);
+        g.weaponSystem=new Eclipse.WeaponSystem();g.weaponSystem.initClassWeapon('briar_seed');
+        const sup=g.supportSystem=new Eclipse.SupportSystem();
+        const m=new Eclipse.ClassMechanics({classId:'thorn_seer'});
+        for(const lv of [1,3,6,9,12]){
+            g.expSystem={level:lv};assert(m.totemLimit(g)===2+Math.floor(lv/3));
+        }
+        for(const w of ['briar_seed','storm_totem']){
+            for(const [i,id]of ['totem_grove','twin_summon'].entries()){
+                assert(sup.equip(w,i,sup.addSupportToInventory(id).uid).ok);
+            }
+            assert(sup.computeWeaponSupportProfile(w).summonAdd===3);
+        }
+        assert(m.totemLimit(g)===9);
+    });
+    test('3.2 — Thiên thạch là đạn, ghép thêm 2 viên và 5 lần nảy',()=>{
+        const sup=new Eclipse.SupportSystem();
+        for(const id of ['meteor_call','astral_censer']){
+            assert(sup.equip(id,0,sup.addSupportToInventory('multiple_projectiles').uid).ok);
+            assert(sup.equip(id,1,sup.addSupportToInventory('chain_projectiles').uid).ok);
+            const a=sup.computeWeaponSupportProfile(id);
+            assert(a.projCountAdd===2&&a.chainAdd===5);sup.unequip(id,0);
+            assert(!sup.computeWeaponSupportProfile(id).projCountAdd);
+        }
+    });
+    test('3.2 — Cửa sổ sát thương mười giây cộng dồn và hết hạn chính xác',()=>{
+        const stats=new Eclipse.StatisticsManager();
+        for(let i=0;i<6000;i++)stats.recordEffectiveDamage(1,5,'a',5,true);
+        stats.recordEffectiveDamage(6,80,'b',80,true);stats.update(.02,11);
+        assert(stats.samples.length===2 && stats.hitsByWeapon.a===6000);
+        assertClose(stats.currentDps,3008);stats.update(.02,11.01);
+        assertClose(stats.currentDps,8);assertClose(stats.dpsByWeapon.a,0);
+        stats.update(.02,16.5);assertClose(stats.currentDps,0);
+    });
+
     test('3.1 — Cấp độ tăng chậm hơn khi hạ quái nhanh, giữ nguyên EXP dư sau khi lưu',()=>{
         const cfg=Eclipse.GAME_CONFIG;
         assert(cfg.getPaceMultiplier(19,120)>cfg.getPaceMultiplier(19,300));
@@ -316,16 +379,18 @@
         e.state='PLAYING';sheet=true;tick();sheet=false;e.player.ultimateCharge=99;tick();
         assert(casts===0);e.player.ultimateCharge=100;tick();tick();assert(casts===1);
     });
-    test('3.1 — Razor Dancer tiêu 5 ấn, liên sát sáu lần và hồi lướt',()=>{
+    test('3.2 — Razor Dancer tiêu 5 ấn, liên sát sáu lần và hồi lướt',()=>{
         const p={classId:'razor_dancer',x:0,y:0,dashDirX:1,dashDirY:0,dashCooldownTimer:2.6};
-        const e={player:p,enemies:[{x:80,y:0}],weaponSystem:new Eclipse.WeaponSystem()};
+        const e={player:p,enemies:Array.from({length:5},(_,i)=>({x:80+i*15,y:0})),weaponSystem:new Eclipse.WeaponSystem()};
         const m=new Eclipse.ClassMechanics(p);
-        for(let i=0;i<7;i++)m.projectileHit(e,{weaponId:'crescent_pair'},{},{});
-        assert(m.charges===5);m.dash(e);
+        for(let i=0;i<7;i++)m.projectileHit(e,{weaponId:'crescent_pair'},e.enemies[0],{});
+        assert(m.countMarks(e)===1,'Repeated hits refresh a single mark');
+        for(const target of e.enemies)m.projectileHit(e,{weaponId:'crescent_pair'},target,{});
+        assert(m.countMarks(e)===5);m.dash(e);
         assert(m.charges===0 && m.chains[0].left===6);
         assertClose(p.dashCooldownTimer,1.6);
     });
-    test('3.1 — Thorn Seer, số trụ, Twin Summon, lưu trụ độc lập',()=>{
+    test('3.2 — Thorn Seer, số trụ, Twin Summon, lưu trụ độc lập',()=>{
         const p={classId:'thorn_seer',x:20,y:15,stats:{duration:1}};
         const e={player:p,supportSystem:new Eclipse.SupportSystem(),
             particles:{spawnShockwave(){},spawnBurst(){}},weaponSystem:new Eclipse.WeaponSystem()};
@@ -335,11 +400,11 @@
         m.grow(e,1,prof());assert(m.totems.length===2);
         e.weaponSystem.addOrUpgrade(w,12);
         assert(e.supportSystem.equip(w,0,e.supportSystem.addSupportToInventory('twin_summon').uid).ok);
-        m.grow(e,12,prof());assert(m.totems.length===5 && m.totemLimit(e)===5);
+        m.grow(e,12,prof());assert(m.totems.length===7 && m.totemLimit(e)===7);
         const saved=m.exportState();
         m.totems[0].x=1000;
         const b=new Eclipse.ClassMechanics(p,saved);
-        assert(b.totems[0].x!==1000 && b.totems.length===5);
+        assert(b.totems[0].x!==1000 && b.totems.length===7);
     });
     test('3.1 — Sun Lancer thu tối đa năm mũi và không ghim lặp',()=>{
         const p={classId:'sun_lancer',x:0,y:0,stats:{pierce:0}};
@@ -551,13 +616,56 @@
         assert(isFinite(r.x) && r.stats.areaOfEffect>0 && Object.keys(r.weapons.map).length===1 && r.weapons.zones[0].radius>0);
     });
 
+    test('Bộ sưu tập — Hex nạp nhiệt, Raven mở câu ngọc, Null tích sát khí',()=>{
+        const run=(id,n,mastery)=>{
+            const g={mastery},p={classId:id},opts=[];
+            for(let i=0;i<n;i++){const o={weaponDamage:10};Eclipse.LegacyCombat.signature(g,p,{},o);opts.push(o);}
+            return opts;
+        };
+        const hex={heat:0,overdrive:0,charges:0};run('hex_gunner',10,hex);assertClose(hex.heat,15);
+        hex.overdrive=2;const hot=run('hex_gunner',1,hex);assert(hot[0].status.type==='ignite');assertClose(hex.heat,15,1e-9,'Nòng Đỏ không nạp thêm nhiệt');
+        const raven={charges:0};run('raven_shinobi',60,raven);assert(raven.charges===3,'Tối đa 3 câu ngọc');
+        const nul={charges:0};run('null_hunter',8,nul);assert(nul.charges===2);run('null_hunter',90,nul);assert(nul.charges===6,'Tối đa 6 sát khí');
+    });
+    test('Online — chủ phòng rút buff ngay, không mở vòng quay làm dừng trận',()=>{
+        const g=Object.create(Eclipse.GameEngine.prototype);
+        const tier=new Eclipse.EnemyTierSystem(),said=[];
+        Object.assign(g,{state:'PLAYING',net:{canAct:true,isClient:false},enemies:[],tierSystem:tier,audio:{playTierUpgrade(){}},
+            notify:(o)=>said.push(o),expSystem:{level:10,pendingLevelUps:0,consumePendingLevelUp:()=>false},pendingBossRewards:0,supportSystem:{consumePendingPick:()=>false}});
+        g._checkRewardQueue();
+        assert(g.state==='PLAYING' && tier.edictLog.length===1 && tier.nextEdictLevel===20 && said.length===1);
+        g._checkRewardQueue();assert(tier.edictLog.length===1,'Mỗi mốc chỉ một buff');
+        g.net.isClient=true;g.expSystem.level=40;g._checkRewardQueue();assert(tier.edictLog.length===1,'Máy khách không tự rút');
+    });
+    test('Online — vào trận muộn chỉ tính thời gian tự sống sót cho mốc 15 phút',()=>{
+        const g=Object.create(Eclipse.GameEngine.prototype);
+        Object.assign(g,{currentClassId:'raven_shinobi',player:{classData:{name:'R'}},mapSystem:{mapDef:{name:'M'}},expSystem:{level:5},cardRollSystem:{},
+            statsManager:{getWeaponBreakdown:()=>[]},synergySystem:{getActiveList:()=>[],getAwakenedList:()=>[]},weaponSystem:{getAll:()=>[]},buffSystem:{getAll:()=>[]}});
+        g.survivalTime=1000;g.joinTime=880;assert(g._runSummary().survivalTime===120);
+        g.joinTime=0;assert(g._runSummary().survivalTime===1000);
+    });
+    test('Online — đồng đội thấy trụ, tia Sunstrike; không nhận vùng ẩn hoặc hàm vẽ lạ',()=>{
+        const p=new Eclipse.Player('razor_dancer',new Eclipse.ModifierSystem(),new Eclipse.BuffSystem(),null,null,null);
+        const g={player:p,mastery:new Eclipse.ClassMechanics(p),expSystem:{level:3},weaponSystem:{orbitalAngle:0,starMotes:0,slots:[],summons:[],projectilePool:{active:[]},zones:[
+            {kind:'relay',x:1,y:2,radius:50,color:'#76caff',timer:1,maxTimer:2,fire(){},render(){}},
+            {kind:'cast',sun:true,lock:{hp:1},x:3,y:4,radius:60,color:'#ffdb76',timer:1,maxTimer:2},
+            {kind:'cast',hidden:true,x:0,y:0,radius:9,timer:1,maxTimer:1},{kind:'meteor',waiting:true,x:0,y:0,radius:9,timer:1,maxTimer:1}]}};
+        g.mastery.chains.push({home:{x:0,y:0},finish:{x:9,y:9},x:0,y:0,left:2,total:3,timer:0,damage:1,used:[]});
+        const raw=JSON.stringify(Eclipse.RemotePlayer.pack(g,24,{}));
+        assert(!raw.includes('lock'),'Không gửi tham chiếu quái');
+        const r=new Eclipse.RemotePlayer({id:1,name:'X',cls:'razor_dancer'},{});r.apply(JSON.parse(raw));
+        const z=r.weapons.zones;
+        assert(z.length===2 && z[0].render===Eclipse.StarfallCombat.totem && z[1].sun===true && z[1].render===Eclipse.SkyCombat.circle);
+        assert(r.mastery.chains.length===1);
+    });
+
     const passed = results.filter((r) => r.pass).length;
     const failed = results.length - passed;
     if (typeof document !== 'undefined') {
         const out = document.getElementById('test-output');
         if (out) {
             out.innerHTML =
-                `<h2>Kết Quả Kiểm Thử Tự Động v3.1: ${passed}/${results.length} PASS ${failed > 0 ? '(' + failed + ' FAIL)' : '✓'}</h2>` +
+                `<h2>Kết Quả Kiểm Thử Tự Động v3.2: ${passed}/${results.length} PASS ${failed > 0 ? '(' + failed + ' FAIL)' : '✓'}</h2>` +
                 results.map((r) => `<div class="t-row ${r.pass ? 'pass' : 'fail'}">${r.pass ? '✓ PASS' : '✕ FAIL'} — ${r.name}${r.error ? '<pre>' + r.error + '</pre>' : ''}</div>`).join('');
         }
     }

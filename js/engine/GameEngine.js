@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * GameEngine v3.1 — Core Loop, Map Roll Flow, Multi-Boss, Support Queue,
+ * GameEngine v3.2 — Core Loop, Map Roll Flow, Multi-Boss, Support Queue,
  * Combat Readability Render Order & Continue Run Save/Load
  * ============================================================================
  * Thứ tự hiển thị chiến trường ưu tiên khả năng quan sát (Combat Readability):
@@ -99,12 +99,23 @@
             this.settings = this.save.getSettings();
             this.ui.setAutoIndicator(!!this.settings.autoUltimate);
             this.audio.setEnabled(this.settings.soundEnabled);
-            this.particles.reducedEffects = !!this.settings.reducedEffects || this.settings.graphicsQuality === 'low';
+            this.particles.reducedEffects = !!this._lite || !!this.settings.reducedEffects || this.settings.graphicsQuality === 'low';
             this.particles.dimFlash = !!this.settings.reducedFlash;
             this.particles.showDamageNumbers = !!this.settings.showDamageNumbers;
             this.screenShakeEnabled = !!this.settings.screenShake && !this.settings.reducedMotion;
             const fpsBadge = document.getElementById('hud-fps-badge');
             if (fpsBadge) fpsBadge.classList.toggle('hidden', !this.settings.showFps);
+        }
+
+        adjustDetail(pressure){
+            // Hysteresis prevents oscillation. Only adjust drawing, never the spawn or combat clocks.
+            const lite=this.fps<44 || pressure>=395 || (this._lite && (this.fps<54||pressure>=290));
+            const slow=this.fps<32||(this._slow && this.fps<49);
+            if(this._lite!==lite||this._slow!==slow){
+                this._lite=lite;this._slow=slow;
+                this._handleResize();
+            }
+            this.particles.reducedEffects=lite||!!this.settings.reducedEffects||this.settings.graphicsQuality==='low';
         }
 
         toggleAutoUltimate() {
@@ -151,7 +162,7 @@
 
                 if (this.state === 'ENEMY_PICK') {
                     e.preventDefault();
-                    if (!e.repeat && /^(Digit|Numpad)[123]$/.test(code)) this.selectEdict(Number(code.slice(-1))-1);
+
                     return;
                 }
                 if (code === 'KeyT' && ['PLAYING','PAUSED'].includes(this.state)) {
@@ -230,13 +241,16 @@
         }
 
         _handleResize() {
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            this._redraw=true;
+            const dpr = Math.min(window.devicePixelRatio || 1, this._lite ?
+                Math.max(.72,Math.min(this._slow?.82:1, Math.sqrt(1800000/(innerWidth*innerHeight)))) : 2);
             this.viewWidth = window.innerWidth;
             this.viewHeight = window.innerHeight;
             this.canvas.width = Math.floor(this.viewWidth * dpr);
             this.canvas.height = Math.floor(this.viewHeight * dpr);
             this.canvas.style.width = this.viewWidth + 'px';
             this.canvas.style.height = this.viewHeight + 'px';
+            this._floorTile=null;
             this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             this.ctx.imageSmoothingEnabled = false;
         }
@@ -325,7 +339,7 @@
             this.mapSystem.setMap(o.map, o.seed);
             this.save.markMapDiscovered(this.mapSystem.mapId);
             this._enterArenaNow(false);
-            this.survivalTime = o.time;
+            this.survivalTime = this.joinTime = o.time;
             this.tierSystem.setTime(o.time);
             this.player.x = this.camX = o.x;
             this.player.y = this.camY = o.y;
@@ -334,9 +348,13 @@
         }
 
         finishOnlineRun() {
-            const solo = this.save.getActiveRun();
             this.ui.toggleCharacterSheet(false);
-            this.triggerGameOver();
+            this._recordOnlineRun(() => this.triggerGameOver());
+        }
+
+        _recordOnlineRun(record) {
+            const solo = this.save.getActiveRun();
+            record();
             if (solo) this.save.saveActiveRun(solo); // recordRun xóa lượt đang lưu; đây là lượt chơi một mình
         }
 
@@ -381,6 +399,10 @@
                 this.supportSystem.ensureWeaponSockets(this.player.classData.weaponId);
             }
 
+            this.joinTime = 0; // Vào trận online muộn: chỉ tính thời gian tự mình sống sót
+            this.cardRollSystem.save=this.save;
+            this.cardRollSystem.pinOffered=!!snap?.pinOffered;
+            this.player.heirHits=snap?.heirHits||0;
             this.mastery = new Eclipse.ClassMechanics(this.player, snap?.mastery);
             this.autoUltDelay=snap?.autoUltDelay||0;
             this._registerCombatEvents();
@@ -429,6 +451,7 @@
             const snapshot = {
                 classId: this.currentClassId,
                 mastery: this.mastery?.exportState(),
+                pinOffered:this.cardRollSystem.pinOffered,heirHits:this.player.heirHits,
                 autoUltDelay:this.autoUltDelay,
                 survivalTime: this.survivalTime,
                 debugUsed: this.debugUsed,
@@ -555,6 +578,9 @@
         // ==================== COMBAT EVENTS ====================
 
         _registerCombatEvents() {
+            if(this.player.classId==='razor_dancer')this.eventBus.on('OnStatusApplied',({enemy,statusType})=>{
+                if(statusType==='ignite'||statusType==='shock'||statusType==='freeze')this.mastery.mark(this,enemy,true);
+            },'lunar_brand');
             this.eventBus.on('OnLevelUp', () => {
                 this.player.permanentIncreasedDamage += Eclipse.GAME_CONFIG.LEVEL_UP_INC_DMG;
                 this.player.recalculateStats();
@@ -728,9 +754,15 @@
         // ==================== DEAL DAMAGE ====================
 
         dealPlayerHit(enemy, opts) {
-            if (!enemy || enemy.dead || enemy._dying) return null;
+            if (!enemy || enemy.dead || enemy._dying || enemy.untargetable) return null;
             const p=this.player;
             let extra=opts.extraMoreMultipliers;
+            const legacy=Eclipse.WEAPON_MAP[opts.weaponId]?.legacy;
+            if(legacy)Eclipse.LegacyCombat.signature(this,p,enemy,opts);
+            if(p.stats.vows){
+                const mul=Eclipse.LegacyCombat.bonus(p,enemy,opts,this,legacy);
+                if(mul>1)extra=[...(extra||[]),mul];
+            }
             if (p.classId==='starcaller' && enemy.statuses?.ignite.time>0) extra=[...(extra||[]),1.25];
             if (p.classId==='sun_lancer' && enemy.hp>=enemy.maxHp*.75) extra=[...(extra||[]),1.35];
             if (p.classId==='chronist' && ++p.rhythmHits>=8) {
@@ -739,7 +771,7 @@
             }
             const result = Eclipse.DamageCalculator.calculateHit({
                 stats: this.player.stats,
-                weaponDamage: opts.weaponDamage,
+                weaponDamage: opts.weaponDamage, forceCrit:opts.forceCrit,
                 skillMultiplier: opts.skillMultiplier,
                 damageType: opts.damageType,
                 conversionFromPhysical: opts.conversionFromPhysical,
@@ -787,7 +819,7 @@
             this.particles.spawnDamageNumber(enemy.x, enemy.y - enemy.radius, result.damage, result.isCrit, dmgCol);
             if (result.isCrit) {
                 this.audio.playCrit();
-                if (enemy.isBoss && result.damage > 300) this.hitStopTimer = Math.max(this.hitStopTimer, 0.02);
+                // Contact flash carries crit feedback without freezing the simulation on rapid hits.
             }
 
             if (opts.status && !enemy.dead) {
@@ -905,9 +937,16 @@
             // Không bao giờ mở 2 cửa sổ nâng cấp chồng lên nhau!
             // Each hero reward precedes its milestone, even when one kill grants several levels.
             if (!this.net?.isClient && this.expSystem.level - this.expSystem.pendingLevelUps >= this.tierSystem.nextEdictLevel) {
+                if (this.net) { // Thế giới chung không dừng lại: rút buff ngay, không mở vòng quay
+                    this.tierSystem.roll();
+                    this._announceEdict(this.tierSystem.resolveRoll(this.enemies));
+                    return;
+                }
                 this.state = 'ENEMY_PICK';
                 this.keys = Object.create(null);
-                this.ui.showEdicts(this.tierSystem.offer());
+                this.spin={t:0,duration:this.settings.reducedMotion?.08:2.05,
+                    winner:this.tierSystem.roll(),revealed:false};
+                this.ui.showEdicts(this.spin.winner);
                 this.saveCurrentRunSnapshot();
                 return;
             }
@@ -927,17 +966,27 @@
             }
         }
 
-        selectEdict(index) {
+        updateEdict(dt) {
             if (this.state !== 'ENEMY_PICK') return;
             const tier = this.tierSystem;
-            const d = tier.choose(index,this.enemies);
+            const spin=this.spin;
+            if(!spin)return;
+            spin.t+=dt;
+            this.ui.animateEdict(spin);
+            if(spin.t<spin.duration+1.35)return;
+            this.spin=null;
+            const d = tier.resolveRoll(this.enemies);
             if (!d) return;
-            this.audio.playTierUpgrade();
-            this.notify({title:'QUÁI TIẾN HÓA • '+d.name, desc:d.label+' +'+tier.bonus[d.key]+d.unit, color:d.color, icon:'◆', priority:'HIGH'});
+            this._announceEdict(d);
             document.getElementById('modal-edict').classList.add('hidden');
             this.state = 'PLAYING';
             this.saveCurrentRunSnapshot();
             this._checkRewardQueue();
+        }
+
+        _announceEdict(d) {
+            this.audio.playTierUpgrade();
+            this.notify({title:'QUÁI TIẾN HÓA • '+d.name, desc:d.label+' +'+this.tierSystem.bonus[d.key]+d.unit, color:d.color, icon:'◆', priority:'HIGH'});
         }
 
         _openCardSelection(opts) {
@@ -1105,6 +1154,8 @@
 
         returnToMainMenu() {
             if (this.player && !this.player.dead && this.state !== 'GAME_OVER') this.saveCurrentRunSnapshot();
+            // Rời trận online sau mốc 15 phút vẫn được tính hoàn thành
+            if (this.net && this.survivalTime - this.joinTime >= 900) this._recordOnlineRun(() => this.save.recordRun(this._runSummary()));
             if (this.online) this.online.leave();
             this.state = 'MENU';
             this.keys = Object.create(null);
@@ -1113,13 +1164,20 @@
 
         triggerGameOver() {
             if (this.net) { this.net.downed(); return; } // Online: gục xuống chờ đồng đội cứu
+            if(this.state==='GAME_OVER')return;
             this.state = 'GAME_OVER';
             this.keys = Object.create(null);
-            const summary = {
+            const summary = this._runSummary();
+            this.save.recordRun(summary);
+            this.ui.showGameOverModal(summary);
+        }
+
+        _runSummary() {
+            return {
                 classId: this.currentClassId,
                 className: this.player.classData.name,
                 mapName: this.mapSystem.mapDef.name,
-                survivalTime: this.survivalTime,
+                survivalTime: this.survivalTime - this.joinTime,
                 level: this.expSystem.level,
                 kills: this.statsManager.kills,
                 elites: this.statsManager.eliteKills,
@@ -1137,8 +1195,6 @@
                 buffs: this.buffSystem.getAll().map((b) => ({ ...b })),
                 debugUsed: this.debugUsed
             };
-            this.save.recordRun(summary);
-            this.ui.showGameOverModal(summary);
         }
 
         // ==================== MAIN LOOP 60 FPS ====================
@@ -1159,13 +1215,17 @@
                 this.frameTimeMs = rawDt * 1000;
 
                 if (!hidden) {
-                    this._fpsAccum += rawDt;
+                    this._fpsAccum += Math.min(.25,(now-(this._fpsMark||now-16))/1000); this._fpsMark=now;
                     this._fpsFrames++;
                 }
                 if (this._fpsAccum >= 0.5) {
                     this.fps = Math.round(this._fpsFrames / this._fpsAccum);
                     this._fpsAccum = 0;
                     this._fpsFrames = 0;
+                    if(this.state==='PLAYING'){
+                        const pressure=this.enemies.length+this.weaponSystem.projectilePool.active.length+this.weaponSystem.zones.length*3;
+                        this.adjustDetail(pressure);
+                    }
                     this.particles.setQualityFromFps(this.fps, this.settings);
                     const fpsBadge = document.getElementById('hud-fps-badge');
                     if (fpsBadge && this.settings.showFps) {
@@ -1180,7 +1240,12 @@
                     this.notifications.update(rawDt);
                 }
 
-                if (!hidden) this._renderFrame();
+                if(this.state==='ENEMY_PICK' && !hidden && !document.hidden)this.updateEdict(rawDt);
+                // A modal changes only the DOM. Reuse the frozen battle underneath it.
+                // Trận online không dừng khi mở bảng nên luôn phải vẽ.
+                if(!hidden && (this.net||this.state==='PLAYING'||this.state==='MENU'||this._lastScene!==this.state||this._redraw)){
+                    this._renderFrame();this._lastScene=this.state;this._redraw=false;
+                }
         }
 
         /** Camera bám theo mục tiêu đang chuyển động đều; không rung khi thời gian khung dao động */
@@ -1201,9 +1266,16 @@
             for (let s = 0; s < steps; s++) {
                 if (net ? !net.simulating : this.state !== 'PLAYING') break;
                 if (net) net.beginStep(dt);
+                const before=this.survivalTime-this.joinTime;
                 this.survivalTime += dt;
+                if(before<900 && this.survivalTime-this.joinTime>=900 && !this.debugUsed)
+                    this.notify({priority:'HIGH',title:'ĐÃ SỐNG SÓT 15 PHÚT',desc:'Bộ sưu tập của '+this.player.classData.name+' sẽ mở khi lượt chơi kết thúc.',color:'#ffdf94',icon:'✦'});
                 if (this.bossGlobalSkillCd > 0) this.bossGlobalSkillCd = Math.max(0, this.bossGlobalSkillCd - dt);
 
+                if(!this._detailTick || --this._detailTick<=0){
+                    this._detailTick=20;
+                    this.adjustDetail(this.enemies.length+this.weaponSystem.projectilePool.active.length+this.weaponSystem.zones.length*3);
+                }
                 this.grid.clear();
                 for (let i = 0; i < this.enemies.length; i++) {
                     if (!this.enemies[i].dead && !this.enemies[i]._dying) this.grid.insert(this.enemies[i]);
@@ -1215,8 +1287,10 @@
                 if (this.player.dead && !net) break;
                 const acting = !net || net.canAct;
 
-                this.camX = this._followCamera(this.camX, fromX, this.player.x, dt);
-                this.camY = this._followCamera(this.camY, fromY, this.player.y, dt);
+                // Khi Razor Dancer chém liên hoàn, camera đứng tại điểm xuất phát thay vì nhảy theo từng nhát
+                const home=this.mastery.chains[0]?.home;
+                this.camX = this._followCamera(this.camX, home?home.x:fromX, home?home.x:this.player.x, dt);
+                this.camY = this._followCamera(this.camY, home?home.y:fromY, home?home.y:this.player.y, dt);
 
                 // Map Mechanics, Arena Effect, Enemy Tier & Support Schedule
                 if (acting) this.mapSystem.update(dt, this.player, this);
@@ -1327,12 +1401,12 @@
 
             // LAYER 3: Player Skill Zones & EXP Orbs
             if (this.net) this.net.draw(ctx, 'low', skillOp);
-            this.weaponSystem.renderZones(ctx, this.survivalTime, skillOp, this.particles.reducedEffects);
+            this.weaponSystem.renderZones(ctx, this.survivalTime, skillOp, this.particles.reducedEffects,this);
             this._renderExpOrbs(ctx);
 
             // LAYER 4: Player Projectiles & Orbitals/Summons
             this.weaponSystem.renderOrbitalsAndSummons(ctx, this.player, this.survivalTime, skillOp);
-            this.weaponSystem.renderProjectiles(ctx, skillOp);
+            this.weaponSystem.renderProjectiles(ctx, skillOp,this);
 
             // LAYER 5: Enemies (+15% visual size + crisp Enemy Outline + animations!)
             this._renderEnemies(ctx, w, h);
@@ -1370,11 +1444,18 @@
                 ctx.fillStyle = tierTint;
                 ctx.fillRect(0, 0, w, h);
             }
-            const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.38, w * 0.5, h * 0.5, Math.max(w, h) * 0.74);
+            if(this._lite)return;
+            // Rasterize once per viewport. This layer is independent of world coordinates.
+            if(this._vignette?.w===w&&this._vignette.h===h){
+                ctx.drawImage(this._vignette.c,0,0,w,h);return;
+            }
+            const c=document.createElement('canvas'); c.width=Math.ceil(w/3);c.height=Math.ceil(h/3);
+            this._vignette={w,h,c};
+            const v=c.getContext('2d'); v.scale(c.width/w,c.height/h);
+            const vig = v.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.38, w * 0.5, h * 0.5, Math.max(w, h) * 0.74);
             vig.addColorStop(0, 'rgba(0,0,0,0)');
             vig.addColorStop(1, 'rgba(5,6,12,0.54)');
-            ctx.fillStyle = vig;
-            ctx.fillRect(0, 0, w, h);
+            v.fillStyle = vig;v.fillRect(0,0,w,h);ctx.drawImage(c,0,0,w,h);
         }
 
         _renderMenuBackdrop(ctx, w, h) {
@@ -1474,12 +1555,17 @@
                 const e = this.enemies[i];
                 if (e.dead || e._dying || e.x < minX || e.x > maxX || e.y < minY || e.y > maxY) continue;
 
-                ctx.save();
+                const useStamp=!e.isBoss&&!e.isElite&&e.behavior!=='shield_bearer'&&e.explodeFuse<=0&&!e.untargetable;
+                if(!useStamp)ctx.save();
                 if (e.untargetable) ctx.globalAlpha = 0.28;
                 if (e.isBoss && e.entranceTimer > 0) ctx.globalAlpha = 0.45;
 
                 const bob = e.isBoss ? 0 : Math.sin(e.animPhase || 0) * 1.8;
 
+                if(useStamp){
+                    const stamp=this.sprites.enemyStamp(e,drawOutline);
+                    ctx.drawImage(stamp,e.x-stamp.width/4,e.y+bob-stamp.height/4,stamp.width/2,stamp.height/2);
+                }else{
                 // Bóng dưới chân
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
                 ctx.beginPath();
@@ -1516,7 +1602,8 @@
                     ctx.beginPath(); ctx.arc(e.x, e.y + bob, e.radius, 0, Math.PI * 2); ctx.fill();
                 }
 
-                if (e.hitFlash > 0) {
+                }
+                if (e.hitFlash > 0 && (!this._lite || e.hitFlash>.061 || !useStamp)) {
                     ctx.globalAlpha = 0.52; ctx.fillStyle = '#FFFFFF';
                     ctx.beginPath(); ctx.arc(e.x, e.y + bob, e.radius * 0.9, 0, Math.PI * 2); ctx.fill();
                     ctx.globalAlpha = 1;
@@ -1528,17 +1615,22 @@
                     ctx.fillStyle = 'rgba(114, 237, 255, 0.42)';
                     ctx.fillRect(e.x - e.radius, e.y - e.radius, e.radius * 2, e.radius * 2);
                 }
-                if (e.stumbleTimer > 0) {
+                if (e.stumbleTimer > 0 && (!this._lite||e.isElite||e.isBoss)) {
                     ctx.fillStyle = '#FFE066'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
                     ctx.fillText('★', e.x, e.y - e.radius - 10);
                 }
-                if (!e.isBoss && (e.isElite || e.hp < e.maxHp)) {
+                if (!e.isBoss && (e.isElite || e.hp < e.maxHp * (this._lite?.98:1))) {
                     const bw = e.radius * 2.1, bh = e.isElite ? 5 : 3.5;
                     const bx = e.x - bw * 0.5, by = e.y - e.radius - 10;
                     ctx.fillStyle = 'rgba(10, 12, 20, 0.85)'; ctx.fillRect(bx, by, bw, bh);
                     ctx.fillStyle = e.isElite ? '#E8BC66' : '#E0435B'; ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), bh);
                 }
-                ctx.restore();
+                if(e.lunarUntil>this.survivalTime){
+                    const y=e.y-e.radius-20,x=e.x, col=e.lunarElement?'#8cfcff':'#ff73b1';
+                    Eclipse.SpellArt.path(ctx,[x-11,y-6,x-4,y-3,x,y-10,x+4,y-3,x+11,y-6,x,y+8],col,'#3b163d',1.7);
+                    ctx.fillStyle='#fff4dc';ctx.fillRect(x-1.5,y-3,3,5);
+                }
+                if(!useStamp)ctx.restore();
             }
         }
 
@@ -1554,6 +1646,11 @@
         }
 
         _renderPlayer(ctx) {
+            if(this.mastery?.chains.length){
+                const to=this.mastery.chains[0].finish;
+                if(to){ ctx.save();ctx.translate(to.x,to.y);Eclipse.SpellArt.ring(ctx,14,'#ff94cb',1.7);ctx.restore(); }
+                return;
+            }
             const p = this.player;
             const px = p.x, py = p.y;
             ctx.save();
