@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <title>ECLIPSE v3.1 – Automated Unit Tests</title>
+    <style>
+        body { background: #0B0D14; color: #ECEFF7; font-family: 'Segoe UI', system-ui, sans-serif; padding: 28px; }
+        h2 { color: #E8BC66; }
+        .t-row { padding: 10px 14px; margin-bottom: 8px; border-radius: 6px; background: #151925; border-left: 4px solid; }
+        .pass { border-color: #70DD78; color: #D7F9DA; }
+        .fail { border-color: #DC3657; color: #FFB3C1; }
+        pre { margin: 6px 0 0; color: #FF8AA0; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div id="test-output">Đang chạy kiểm thử v3.1...</div>
+
+    <script src="../js/config.js"></script>
+    <script src="../js/core/EventBus.js"></script>
+    <script src="../js/core/SpatialHashGrid.js"></script>
+    <script src="../js/core/ObjectPool.js"></script>
+    <script src="../js/data/classes.js"></script>
+    <script src="../js/data/supports.js"></script>
+    <script src="../js/data/weapons.js"></script>
+    <script src="../js/data/starfall.js"></script>
+    <script src="../js/data/buffs.js"></script>
+    <script src="../js/data/synergies.js"></script>
+    <script src="../js/data/maps.js"></script>
+    <script src="../js/data/arenaEffects.js"></script>
+    <script src="../js/data/enemies.js"></script>
+    <script src="../js/data/mutations.js"></script>
+    <script src="../js/systems/ModifierSystem.js"></script>
+    <script src="../js/systems/DamageCalculator.js"></script>
+    <script src="../js/systems/StatusEffectSystem.js"></script>
+    <script src="../js/systems/ExperienceSystem.js"></script>
+    <script src="../js/systems/CardRollSystem.js"></script>
+    <script src="../js/systems/SupportSystem.js"></script>
+    <script src="../js/systems/SynergySystem.js"></script>
+    <script src="../js/systems/MutationSystem.js"></script>
+    <script src="../js/systems/MapSystem.js"></script>
+    <script src="../js/systems/ArenaEffectSystem.js"></script>
+    <script src="../js/systems/EnemyTierSystem.js"></script>
+    <script src="../js/systems/NotificationSystem.js"></script>
+    <script src="../js/systems/StatisticsManager.js"></script>
+    <script src="../js/systems/WeaponSystem.js"></script>
+    <script src="../js/systems/BuffSystem.js"></script>
+    <script src="../js/entities/Player.js"></script>
+    <script src="../js/entities/Enemy.js"></script>
+    <script src="../js/entities/Boss.js"></script>
+    <script src="../js/systems/ClassMechanics.js"></script>
+    <script src="../js/net/RemotePlayer.js"></script>
+    <script src="../js/net/NetSession.js"></script>
+    <script src="../js/engine/GameEngine.js"></script>
+    <script src="tests.js"></script>
+</body>
+</html>

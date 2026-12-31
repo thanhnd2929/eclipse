@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ECLIPSE – THE ENDLESS NIGHT (v3.1)</title>
+    <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- ==================== MÀN HÌNH CHÍNH ==================== -->
+    <section id="screen-main-menu" class="screen-overlay">
+        <div class="menu-shell">
+            <div class="starfall-sigil" aria-hidden="true">✦</div>
+            <h1 class="game-logo">ECLIPSE</h1>
+            <div class="game-subtitle">THE ENDLESS NIGHT  ·  STARFALL 3.1</div>
+
+            <div class="menu-best-strip">
+                <div><span>Thời Gian Tốt Nhất</span><strong id="menu-best-time">00:00</strong></div>
+                <div><span>Tổng Quái Đã Diệt</span><strong id="menu-total-kills">0</strong></div>
+                <div><span>Synergy Đã Mở</span><strong id="menu-syn-count">0 / 28</strong></div>
+            </div>
+
+            <div class="menu-buttons">
+                <button id="btn-continue-run" class="btn-fantasy btn-continue hidden">Tiếp Tục Lượt Đang Chơi</button>
+                <button id="btn-start-quick" class="btn-fantasy btn-primary">Bắt Đầu Lượt Mới (Roll Map)</button>
+                <button id="btn-open-online" class="btn-fantasy btn-online">Chơi Online Cùng Đồng Đội</button>
+                <button id="btn-open-classes" class="btn-fantasy">Chọn Nhân Vật · 15 Class</button>
+                <button id="btn-open-encyclopedia" class="btn-fantasy">Bách Khoa • Support • Synergy • Map</button>
+                <button id="btn-open-statistics" class="btn-fantasy">Thống Kê &amp; Lịch Sử</button>
+                <button id="btn-open-settings" class="btn-fantasy">Cài Đặt Đồ Họa &amp; Âm Thanh</button>
+            </div>
+
+            <div class="menu-controls-hint">
+                <b>WASD / Mũi Tên</b>: Di chuyển &nbsp;•&nbsp; <b>SPACE</b>: Dash &nbsp;•&nbsp; <b>Q</b> Chiêu cuối &nbsp;•&nbsp; <b>U</b> Tự động &nbsp;•&nbsp; <b>Chuột Phải Vũ Khí</b>: 5 Support Sockets<br/>
+                <b>T</b> Tier quái &nbsp;•&nbsp; <b>TAB</b> Chỉ số &nbsp;•&nbsp; <b>1/2/3</b>: Chọn thẻ &nbsp;•&nbsp; <b>R</b>: Reroll &nbsp;•&nbsp; <b>ESC</b>: Tạm dừng &nbsp;•&nbsp; <b>F2</b>: Debug
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== CHƠI ONLINE ==================== -->
+    <section id="screen-online" class="screen-overlay hidden">
+        <div class="panel-frame online-frame">
+            <div class="panel-header">
+                <h2>CHƠI ONLINE · 2–6 NGƯỜI</h2>
+                <button id="btn-online-back" class="btn-fantasy">Quay Lại</button>
+            </div>
+            <div class="panel-body">
+                <div id="online-entry" class="online-entry">
+                    <label>Tên của bạn<input id="online-name" type="text" maxlength="16" placeholder="Nhập tên hiển thị" autocomplete="off" /></label>
+                    <div class="online-ways">
+                        <div>
+                            <h3>Tạo phòng</h3>
+                            <p>Bạn làm chủ phòng, nhận mã 6 số rồi gửi cho đồng đội.</p>
+                            <button id="btn-room-create" class="btn-fantasy btn-primary">Tạo Phòng Mới</button>
+                        </div>
+                        <div>
+                            <h3>Vào phòng</h3>
+                            <input id="online-code" type="text" inputmode="numeric" maxlength="6" placeholder="Mã 6 số" aria-label="Mã phòng" autocomplete="off" />
+                            <button id="btn-room-join" class="btn-fantasy btn-primary">Vào Phòng</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="online-room" class="hidden">
+                    <div class="room-top">
+                        <div><span class="muted">Mã phòng</span><strong id="room-code"></strong></div>
+                        <button id="btn-room-copy" class="btn-fantasy">Chép Mã</button>
+                        <button id="btn-room-start" class="btn-fantasy btn-primary">Bắt Đầu Trận</button>
+                    </div>
+                    <div id="room-hint" class="muted"></div>
+                    <div id="room-players" class="room-players"></div>
+                </div>
+                <div id="online-status" class="online-status" role="status"></div>
+                <h3 class="online-pick">Nhân vật của bạn</h3>
+                <div id="online-classes" class="online-classes"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== CHỌN NHÂN VẬT ==================== -->
+    <section id="screen-class-select" class="screen-overlay hidden">
+        <div class="panel-frame">
+            <div class="panel-header">
+                <h2>CHỌN NHÂN VẬT</h2>
+                <div class="roster-filter" aria-label="Lọc nhân vật">
+                    <button data-roster="all" aria-pressed="true">Tất cả · 15</button>
+                    <button data-roster="new" aria-pressed="false">✦ Starfall · 9 mới</button>
+                    <button data-roster="classic" aria-pressed="false">Gốc · 6</button>
+                </div>
+                <button class="btn-fantasy btn-back-menu">Quay Lại</button>
+            </div>
+            <div class="panel-body" id="class-list-body">
+                <div id="class-cards-grid" class="class-cards-grid"></div>
+            </div>
+            <div class="panel-footer">
+                <span class="muted">Mỗi vũ khí sở hữu 5 Support Socket (tối đa 25 Socket). Chuột phải vũ khí trong trận để tùy biến!</span>
+                <button id="btn-class-start" class="btn-fantasy btn-primary">ROLL ĐỊA HÌNH VỚI ASH KNIGHT</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== MAP ROLL ANIMATION MODAL ==================== -->
+    <section id="modal-map-roll" class="modal-backdrop hidden">
+        <h2 style="color:var(--gold);letter-spacing:0.16em;margin:0 0 6px;">ĐANG ROLL ĐỊA HÌNH ĐẤU TRƯỜNG...</h2>
+        <div class="muted" style="font-size:12px;">12 Địa hình với cơ chế chiến thuật riêng biệt — Đồng hồ chỉ chạy khi bạn nhấn ENTER ARENA</div>
+        <div class="map-roll-viewport">
+            <div class="map-roll-pointer"></div>
+            <div id="map-roll-strip" class="map-roll-strip"></div>
+        </div>
+        <div id="map-reveal-box" class="map-reveal-box hidden"></div>
+        <div style="display:flex;gap:12px;">
+            <button id="btn-map-skip" class="btn-fantasy">Bỏ Qua Hoạt Ảnh (Giữ Kết Quả)</button>
+            <button id="btn-enter-arena" class="btn-fantasy btn-primary hidden">ENTER ARENA — BẮT ĐẦU CHIẾN ĐẤU</button>
+        </div>
+    </section>
+
+    <!-- ==================== BÁCH KHOA ==================== -->
+    <section id="screen-encyclopedia" class="screen-overlay hidden">
+        <div class="panel-frame">
+            <div class="panel-header">
+                <h2>BÁCH KHOA NHẬT THỰC</h2>
+                <div class="ency-tabs">
+                    <button class="ency-tab active" data-tab="synergies">28 Synergy</button>
+                    <button class="ency-tab" data-tab="supports">40 Support</button>
+                    <button class="ency-tab" data-tab="weapons">39 Vũ Khí</button>
+                    <button class="ency-tab" data-tab="buffs">36 Passive</button>
+                    <button class="ency-tab" data-tab="maps">12 Map &amp; Arena</button>
+                    <button class="ency-tab" data-tab="bestiary">14 Quái &amp; 5 Boss</button>
+                </div>
+                <button class="btn-fantasy btn-back-menu">Quay Lại</button>
+            </div>
+            <div id="ency-content" class="panel-body"></div>
+        </div>
+    </section>
+
+    <!-- ==================== THỐNG KÊ ==================== -->
+    <section id="screen-statistics" class="screen-overlay hidden">
+        <div class="panel-frame">
+            <div class="panel-header">
+                <h2>THỐNG KÊ &amp; KỶ LỤC</h2>
+                <button class="btn-fantasy btn-back-menu">Quay Lại</button>
+            </div>
+            <div class="panel-body">
+                <h3 class="ency-sec-title" style="margin-top:0">KỶ LỤC TỪNG CLASS</h3>
+                <div id="stats-class-records" class="stats-rec-grid"></div>
+                <h3 class="ency-sec-title">20 LƯỢT CHƠI GẦN NHẤT</h3>
+                <table class="history-table">
+                    <thead><tr><th>Class</th><th>Thời Gian</th><th>Level</th><th>Tiêu Diệt</th><th>Peak DPS</th><th>Tổng Sát Thương</th><th>Nguyên Nhân</th></tr></thead>
+                    <tbody id="stats-history-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== CÀI ĐẶT (MENU) ==================== -->
+    <section id="screen-settings" class="screen-overlay hidden">
+        <div class="panel-frame" style="max-width:820px;">
+            <div class="panel-header">
+                <h2>CÀI ĐẶT ĐỒ HỌA, READABILITY &amp; ÂM THANH</h2>
+                <button class="btn-fantasy btn-back-menu">Quay Lại</button>
+            </div>
+            <div class="panel-body">
+                <div class="settings-grid">
+                    <label class="setting-item"><span>Âm thanh SFX (Web Audio)</span><input type="checkbox" id="menu-sound" checked /></label>
+                    <label class="setting-item"><span>Chất lượng đồ họa</span><select id="menu-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="ultra">Ultra</option></select></label>
+                    <label class="setting-item"><span>Mật độ hạt (<b id="menu-part-dens-v">100%</b>)</span><input type="range" id="menu-part-dens" min="25" max="140" value="100" /></label>
+                    <label class="setting-item"><span>Độ mờ kỹ năng Player (<b id="menu-skill-op-v">85%</b>)</span><input type="range" id="menu-skill-op" min="25" max="100" value="85" /></label>
+                    <label class="setting-item"><span>Độ mờ Arena Effect (<b id="menu-arena-op-v">75%</b>)</span><input type="range" id="menu-arena-op" min="20" max="100" value="75" /></label>
+                    <label class="setting-item"><span>Cường độ Bloom (<b id="menu-bloom-v">70%</b>)</span><input type="range" id="menu-bloom" min="0" max="100" value="70" /></label>
+                    <label class="setting-item"><span>Hiển thị Damage Numbers</span><input type="checkbox" id="menu-dmgnum" checked /></label>
+                    <label class="setting-item"><span>Rung màn hình (Screen Shake)</span><input type="checkbox" id="menu-shake" checked /></label>
+                    <label class="setting-item"><span>Viền tương phản quái (Enemy Outline)</span><input type="checkbox" id="menu-outline" checked /></label>
+                    <label class="setting-item"><span>Giảm chuyển động (Reduced Motion)</span><input type="checkbox" id="menu-redmotion" /></label>
+                    <label class="setting-item"><span>Giảm chớp sáng (Reduced Flash)</span><input type="checkbox" id="menu-redflash" /></label>
+                    <label class="setting-item"><span>Tự dùng chiêu cuối khi có mục tiêu (U)</span><input type="checkbox" id="menu-auto-ult" /></label>
+                    <label class="setting-item"><span>Hiển thị FPS trên HUD</span><input type="checkbox" id="menu-showfps" /></label>
+                </div>
+                <div style="margin-top:14px;">
+                    <button id="btn-reset-save" class="btn-fantasy btn-danger">Xóa Toàn Bộ Dữ Liệu LocalStorage</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== GAMEPLAY HUD ==================== -->
+    <div id="hud-layer" class="hidden">
+        <div class="hud-top-left">
+            <div class="hud-avatar-wrap">
+                <img id="hud-avatar" alt="Class" />
+                <span id="hud-level">LV 1</span>
+            </div>
+            <div class="hud-bars-col">
+                <div id="hud-class-name">ASH KNIGHT</div>
+                <div class="bar-track"><div id="hud-hp-fill" class="bar-fill" style="width:100%"></div><div id="hud-hp-text" class="bar-label">185 / 185</div></div>
+                <div class="bar-track thin"><div id="hud-shield-fill" class="bar-fill" style="width:0%"></div><div id="hud-shield-text" class="bar-label" style="font-size:9px"></div></div>
+                <div id="hud-res-row" class="bar-track" style="height:13px"><div id="hud-res-fill" class="bar-fill" style="width:0%"></div><div id="hud-res-text" class="bar-label" style="font-size:10px">RAGE 0/30</div></div>
+            </div>
+        </div>
+
+        <div id="net-team" class="hidden"></div>
+        <div id="hud-fps-badge" class="hidden">60 FPS</div>
+
+        <div class="hud-top-center">
+            <div class="hud-clock-row">
+                <div id="hud-moon" class="hud-moon" title="Chu kỳ Mặt Trăng — Nhật Thực tại 05:00"><div id="hud-moon-shadow" class="hud-moon-shadow"></div></div>
+                <div id="hud-timer">00:00</div>
+                <button id="hud-tier-badge" class="hud-interactive" title="Xem tier, tốc độ, buff và đợt boss [T]">TIER I · THỨC TỈNH [T]</button>
+            </div>
+            <div class="exp-bar-wrap"><div id="hud-exp-fill" class="bar-fill" style="width:0%"></div><div id="hud-exp-text" class="bar-label">0 / 45 EXP</div></div>
+            <div class="hud-world-pills hud-interactive">
+                <span id="hud-map-pill" class="hud-world-pill">🗺 Bản Đồ</span>
+                <span id="hud-arena-pill" class="hud-world-pill">⚡ Arena</span>
+            </div>
+            <div id="hud-boss-box" class="hidden"></div>
+        </div>
+
+        <div class="hud-top-right">
+            <div class="hud-counters hud-interactive">
+                <span>Kills: <b id="hud-kills">0</b></span>
+                <span>Elite: <b id="hud-elites">0</b></span>
+                <span>Boss: <b id="hud-bosses">0</b></span>
+                <button id="btn-hud-tab" class="hud-mini-btn" title="Character Stats & Settings (TAB)">STATS</button>
+                <button id="btn-hud-pause" class="hud-mini-btn" title="Tạm dừng (ESC)">❚❚</button>
+            </div>
+            <div id="hud-mutations"></div>
+            <div id="hud-combo" class="hidden"></div>
+        </div>
+
+        <!-- Unified Notification Queue (STRICTLY MAX 5) -->
+        <div id="hud-notifications"></div>
+
+        <div class="hud-bottom">
+            <div id="hud-weapons" class="hud-slot-group"></div>
+            <div id="hud-buffs" class="hud-slot-group"></div>
+            <div class="ult-pair">
+            <div id="hud-ult-box" class="hud-ability-box hud-interactive" title="Kích hoạt Ultimate (Q)">
+                <div id="hud-ult-fill" class="bar-fill" style="width:0%"></div>
+                <div id="hud-ult-text" class="bar-label">ULT 0%</div>
+            </div>
+            <button type="button" id="auto-ult" class="hud-interactive" aria-pressed="false" aria-label="Tự dùng chiêu cuối" title="Tự dùng chiêu cuối khi đầy năng lượng và có địch trong tầm [U]">
+                <span class="auto-switch"></span><span id="auto-label">AUTO Q · TẮT</span><kbd>U</kbd>
+            </button>
+            </div>
+            <div id="hud-dash-box" class="hud-ability-box dash-box ready" title="Dash bất tử (SPACE)">
+                <div id="hud-dash-fill" class="bar-fill" style="width:100%"></div>
+                <div id="hud-dash-text" class="bar-label">[SPACE] DASH</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== LEVEL UP MODAL ==================== -->
+    <div id="modal-levelup" class="modal-backdrop hidden">
+        <div class="lvlup-header">
+            <h2 id="lvlup-title">THĂNG CẤP</h2>
+            <div id="lvlup-meta">Luck: 0 | Reroll: 3</div>
+        </div>
+        <div id="lvlup-cards" class="lvlup-cards"></div>
+        <div class="lvlup-actions"><button id="btn-reroll" class="btn-fantasy">REROLL [R] (3)</button></div>
+    </div>
+
+    <!-- ==================== SUPPORT SELECTION MODAL ==================== -->
+    <div id="modal-support-pick" class="modal-backdrop hidden">
+        <div class="lvlup-header">
+            <h2 style="color:#B875FF;margin:0;letter-spacing:0.14em;">NHẬN WEAPON SUPPORT SKILL</h2>
+            <div class="muted" style="margin-top:4px;font-size:13px;">Chọn 1 trong 3 viên Support Gem — Nhấn chuột phải vào vũ khí trên HUD để gắn vào 5 Socket!</div>
+        </div>
+        <div id="support-pick-cards" class="lvlup-cards"></div>
+    </div>
+
+    <!-- ==================== WEAPON DETAILS PANEL (CHUỘT PHẢI VŨ KHÍ) ==================== -->
+    <div id="modal-weapon-details" class="modal-backdrop hidden">
+        <div class="panel-frame" style="max-width:1160px;">
+            <div class="panel-header">
+                <div id="wd-head-title" class="wd-head-wrap"></div>
+                <button id="btn-close-wd" class="btn-fantasy">Đóng [ESC]</button>
+            </div>
+            <div class="panel-body">
+                <div class="wd-layout">
+                    <div id="wd-stats-col"></div>
+                    <div>
+                        <h4 style="color:var(--gold);margin:0 0 8px;font-size:12px;letter-spacing:0.1em;">5 SUPPORT SOCKETS (NHẤN SOCKET ĐỂ GẮN / THAY THẾ)</h4>
+                        <div id="wd-sockets" class="wd-sockets"></div>
+                        <div class="wd-inv-toolbar">
+                            <input type="text" id="wd-sup-search" placeholder="Tìm Support Skill..." />
+                            <select id="wd-sup-filter">
+                                <option value="all">Tất cả 8 Nhóm</option>
+                                <option value="universal">Phổ Quát</option>
+                                <option value="projectile">Đạn Đạo</option>
+                                <option value="beam">Quang Tuyến</option>
+                                <option value="melee">Cận Chiến</option>
+                                <option value="area">Diện Rộng</option>
+                                <option value="elemental">Nguyên Tố</option>
+                                <option value="duration">Thời Lượng &amp; Triệu Hồi</option>
+                                <option value="special">Cơ Chế Đặc Biệt</option>
+                            </select>
+                        </div>
+                        <div id="wd-inventory"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== IN-GAME CHARACTER STATS & SETTINGS (TAB) ==================== -->
+    <div id="modal-edict" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edict-title">
+        <section class="edict-panel">
+            <div class="oath-kicker" id="edict-kicker"></div>
+            <h2 id="edict-title">Chọn sức mạnh cho quái</h2>
+            <p>Mỗi 10 cấp, chọn một trong ba lời nguyền. Hiệu ứng cộng dồn đến hết lượt chơi.</p>
+            <div id="edict-choices"></div>
+            <p class="edict-hint">Nhấn 1, 2, 3 hoặc chọn một thẻ để tiếp tục</p>
+        </section>
+    </div>
+    <div id="modal-charsheet"  class="modal-backdrop hidden">
+        <div class="panel-frame">
+            <div class="panel-header">
+                <h2 id="cs-header-title">CHỈ SỐ NHÂN VẬT</h2>
+                <div class="ency-tabs">
+                    <button class="cs-tab-btn active" data-cstab="stats">CHARACTER STATS</button>
+                    <button class="cs-tab-btn" data-cstab="settings">CÀI ĐẶT ĐỒ HỌA</button>
+                    <button class="cs-tab-btn" data-cstab="tier">TIER QUÁI [T]</button>
+                    <button class="cs-tab-btn" data-cstab="world">BẢN ĐỒ &amp; ARENA</button>
+                </div>
+                <button id="btn-close-charsheet" class="btn-fantasy">Đóng [TAB]</button>
+            </div>
+            <div class="panel-body">
+                <div id="cs-pane-stats" class="cs-grid">
+                    <div id="cs-col-off" class="cs-col"></div>
+                    <div id="cs-col-def" class="cs-col"></div>
+                    <div id="cs-col-dps" class="cs-col"></div>
+                </div>
+                <div id="cs-pane-settings" class="hidden">
+                    <label class="setting-item"><span>Tự dùng chiêu cuối khi có mục tiêu (U)</span><input type="checkbox" id="ig-auto-ult" /></label>
+                    <div class="settings-grid">
+                        <label class="setting-item"><span>Âm thanh SFX</span><input type="checkbox" id="ig-sound" checked /></label>
+                        <label class="setting-item"><span>Chất lượng đồ họa</span><select id="ig-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="ultra">Ultra</option></select></label>
+                        <label class="setting-item"><span>Mật độ hạt (<b id="ig-part-dens-v">100%</b>)</span><input type="range" id="ig-part-dens" min="25" max="140" value="100" /></label>
+                        <label class="setting-item"><span>Độ mờ kỹ năng Player (<b id="ig-skill-op-v">85%</b>)</span><input type="range" id="ig-skill-op" min="25" max="100" value="85" /></label>
+                        <label class="setting-item"><span>Độ mờ Arena Effect (<b id="ig-arena-op-v">75%</b>)</span><input type="range" id="ig-arena-op" min="20" max="100" value="75" /></label>
+                        <label class="setting-item"><span>Bloom (<b id="ig-bloom-v">70%</b>)</span><input type="range" id="ig-bloom" min="0" max="100" value="70" /></label>
+                        <label class="setting-item"><span>Damage Numbers</span><input type="checkbox" id="ig-dmgnum" checked /></label>
+                        <label class="setting-item"><span>Screen Shake</span><input type="checkbox" id="ig-shake" checked /></label>
+                        <label class="setting-item"><span>Enemy Outline</span><input type="checkbox" id="ig-outline" checked /></label>
+                        <label class="setting-item"><span>Reduced Motion</span><input type="checkbox" id="ig-redmotion" /></label>
+                        <label class="setting-item"><span>Reduced Flash</span><input type="checkbox" id="ig-redflash" /></label>
+                        <label class="setting-item"><span>Show FPS</span><input type="checkbox" id="ig-showfps" /></label>
+                    </div>
+                </div>
+                <div id="cs-pane-tier" class="hidden"></div>
+                <div id="cs-pane-world" class="hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== PAUSE MODAL ==================== -->
+    <div id="modal-pause" class="modal-backdrop hidden">
+        <div class="panel-frame" style="max-width:420px;text-align:center;">
+            <div class="panel-header" style="justify-content:center;"><h2 id="pause-title">TẠM DỪNG</h2></div>
+            <div class="panel-body" style="display:flex;flex-direction:column;gap:10px;">
+                <button id="btn-resume" class="btn-fantasy btn-primary">Tiếp Tục Chiến Đấu [ESC]</button>
+                <button id="btn-pause-settings" class="btn-fantasy">Character Stats &amp; Cài Đặt</button>
+                <button id="btn-pause-retry" class="btn-fantasy">Chơi Lại (Roll Map Mới)</button>
+                <button id="btn-pause-menu" class="btn-fantasy btn-danger">Lưu &amp; Về Màn Hình Chính</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== GAME OVER MODAL ==================== -->
+    <div id="modal-gameover" class="modal-backdrop hidden">
+        <div class="panel-frame" style="max-width:960px;">
+            <div class="panel-header">
+                <div><h2 style="color:#DC3657;">BẠN ĐÃ GỤC NGÃ TRONG ĐÊM VÔ TẬN</h2><div id="go-subtitle" class="muted" style="margin-top:4px;font-size:13px;"></div></div>
+            </div>
+            <div class="panel-body">
+                <div id="go-stats-grid" class="go-stats-grid"></div>
+                <h4 style="color:var(--gold);margin:0 0 8px;">SÁT THƯƠNG THEO TỪNG VŨ KHÍ</h4>
+                <div id="go-weapon-breakdown" style="margin-bottom:14px;"></div>
+                <h4 style="color:var(--gold);margin:0 0 8px;">BUILD CUỐI CÙNG</h4>
+                <div id="go-final-build"></div>
+            </div>
+            <div class="panel-footer">
+                <button id="btn-go-menu" class="btn-fantasy">Màn Hình Chính</button>
+                <div style="display:flex;gap:10px;">
+                    <button id="btn-go-change" class="btn-fantasy">Đổi Class</button>
+                    <button id="btn-go-retry" class="btn-fantasy btn-primary">Chơi Lại (Roll Map Mới)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DEBUG PANEL (F2) -->
+    <aside id="debug-panel" class="hidden"></aside>
+
+    <!-- Nạp script theo đúng thứ tự phụ thuộc (chạy trực tiếp file:// không CORS) -->
+    <script src="js/config.js"></script>
+    <script src="js/core/EventBus.js"></script>
+    <script src="js/core/SpatialHashGrid.js"></script>
+    <script src="js/core/ObjectPool.js"></script>
+    <script src="js/core/AudioManager.js"></script>
+    <script src="js/core/SaveManager.js"></script>
+    <script src="js/core/SpriteCache.js"></script>
+
+    <script src="js/data/classes.js"></script>
+    <script src="js/data/supports.js"></script>
+    <script src="js/data/weapons.js"></script>
+    <script src="js/data/starfall.js"></script>
+    <script src="js/data/buffs.js"></script>
+    <script src="js/data/synergies.js"></script>
+    <script src="js/data/maps.js"></script>
+    <script src="js/data/arenaEffects.js"></script>
+    <script src="js/data/enemies.js"></script>
+    <script src="js/data/mutations.js"></script>
+
+    <script src="js/systems/ModifierSystem.js"></script>
+    <script src="js/systems/DamageCalculator.js"></script>
+    <script src="js/systems/StatusEffectSystem.js"></script>
+    <script src="js/systems/ExperienceSystem.js"></script>
+    <script src="js/systems/CardRollSystem.js"></script>
+    <script src="js/systems/SupportSystem.js"></script>
+    <script src="js/systems/SynergySystem.js"></script>
+    <script src="js/systems/MutationSystem.js"></script>
+    <script src="js/systems/MapSystem.js"></script>
+    <script src="js/systems/ArenaEffectSystem.js"></script>
+    <script src="js/systems/EnemyTierSystem.js"></script>
+    <script src="js/systems/NotificationSystem.js"></script>
+    <script src="js/systems/StatisticsManager.js"></script>
+    <script src="js/core/HeroArt.js"></script>
+    <script src="js/core/SpellArt.js"></script>
+    <script src="js/core/NightSky.js"></script>
+    <script src="js/systems/ParticleSystem.js"></script>
+    <script src="js/core/ClassArt.js"></script>
+    <script src="js/systems/ClassMechanics.js"></script>
+    <script src="js/systems/StarfallCombat.js"></script>
+    <script src="js/systems/WeaponSystem.js"></script>
+    <script src="js/systems/BuffSystem.js"></script>
+    <script src="js/systems/SpawnManager.js"></script>
+
+    <script src="js/entities/Player.js"></script>
+    <script src="js/entities/Enemy.js"></script>
+    <script src="js/entities/Boss.js"></script>
+
+    <script src="js/net/vendor/peerjs.min.js"></script>
+    <script src="js/net/Transport.js"></script>
+    <script src="js/net/RemotePlayer.js"></script>
+    <script src="js/net/NetSession.js"></script>
+
+    <script src="js/ui/DebugPanel.js"></script>
+    <script src="js/ui/UIManager.js"></script>
+    <script src="js/ui/OnlineUI.js"></script>
+    <script src="js/engine/GameEngine.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
