@@ -8,6 +8,7 @@
 (function (E) {
     'use strict';
     const GOAL = 10, LIMIT = 360, RESPAWN = 4, SAFE = 2.5, PICK = 8;
+    const RING_FROM = 45, RING_TO = 150, RING_MIN = 170; // Sinh tử: giây bắt đầu/kết thúc thu nhỏ, bán kính cuối
     const START_LEVEL = 4, LEVEL_EVERY = 18, MAX_LEVEL = 24;
     const HITS = 1 / 15, HP = 5000; // Mức máu bình thường, vì vài chiêu tính theo % máu tối đa
     /**
@@ -39,15 +40,20 @@
         constructor(net, m) {
             this.net = net; this.g = net.g;
             this.score = new Map();
-            for (const s of list(m.sc, 6)) this.score.set(num(s[0]), { k: num(s[1]), d: num(s[2]) });
+            this.last = m.md === 'last';        // Sinh tử: một mạng, không hồi sinh, sân thu nhỏ
+            this.late = this.last && num(m.time) > 3; // Vào giữa trận sinh tử thì chỉ được xem
+            this.base = 560 + 60 * net.roster.length;
+            this._read(m.sc);
             this.foes = new Map();
             this.press = new Map();   // Áp lực sát thương gần đây của từng đối thủ
             this.tHits = 0; this.tScore = 0; this.respawn = 0; this.pick = 0; this.freezeCd = 0; this.soul = 0;
             this.over = false;
         }
 
-        static levelAt(t) { return Math.min(MAX_LEVEL, START_LEVEL + Math.floor(Math.max(0, t) / LEVEL_EVERY)); }
-        get radius() { return 560 + 60 * this.net.roster.length; }
+        static levelAt(t, last) { return Math.min(MAX_LEVEL, (last ? 6 : START_LEVEL) + Math.floor(Math.max(0, t) / (last ? 15 : LEVEL_EVERY))); }
+        static ringAt(base, t) { return base + (RING_MIN - base) * Math.max(0, Math.min(1, (t - RING_FROM) / (RING_TO - RING_FROM))); }
+        get radius() { return this.last ? Duel.ringAt(this.base, this.g.survivalTime) : 560 + 60 * this.net.roster.length; }
+        get alive() { return this.net.roster.filter((p) => !this._row(p.id).o); }
         get left() { return Math.max(0, LIMIT - this.g.survivalTime); }
 
         /** Không có quái, Boss hay biến dị: tiết kiệm phần lớn phép tính của trận thường */
@@ -58,13 +64,17 @@
         }
 
         spot(id) {
-            const a = id * Math.PI * 2 / E.NetSession.MAX_PLAYERS * (this.net.roster.length > 3 ? 1 : 3), r = this.radius * 0.62;
+            const a = id * Math.PI * 2 / E.NetSession.MAX_PLAYERS * (this.net.roster.length > 3 ? 1 : 3), r = (this.last ? this.base : this.radius) * 0.62;
             return { x: Math.cos(a) * r, y: Math.sin(a) * r };
         }
 
         begin() {
             this.g.player.invulnTimer = SAFE;
-            this.g.notify({ title: 'ĐẤU NHAU', desc: `Hạ ${GOAL} mạng trước để thắng, hoặc nhiều mạng nhất sau ${LIMIT / 60} phút.`, priority: 'HIGH', color: '#ff8aa0', icon: '⚔' });
+            if (this.late) {
+                this.g.player.dead = true; this.g.player.hp = 0;
+                this.g.notify({ title: 'BẠN ĐANG XEM', desc: 'Trận sinh tử đã bắt đầu. Bạn sẽ vào đánh ở trận sau.', priority: 'HIGH', color: '#ff8aa0', icon: '☠' });
+            } else if (this.last) this.g.notify({ title: 'SINH TỬ', desc: 'Mỗi người một mạng. Sân sẽ thu nhỏ, ai sống sót cuối cùng thì thắng.', priority: 'HIGH', color: '#ff8aa0', icon: '☠' });
+            else this.g.notify({ title: 'ĐẤU NHAU', desc: `Hạ ${GOAL} mạng trước để thắng, hoặc nhiều mạng nhất sau ${LIMIT / 60} phút.`, priority: 'HIGH', color: '#ff8aa0', icon: '⚔' });
         }
 
         // ==================== MỖI BƯỚC ====================
@@ -81,9 +91,10 @@
             for (const r of this.net.remotes.values()) this._sync(r);
             for (const [id, e] of this.foes) if (!this.net.remotes.has(id)) { e.dead = true; this.foes.delete(id); }
 
-            const ex = g.expSystem, want = Duel.levelAt(g.survivalTime);
+            const ex = g.expSystem, want = Duel.levelAt(g.survivalTime, this.last);
             while (ex.level < want) ex.addExp(ex.requiredExp - ex.exp + 0.01, 1, g.survivalTime);
-            ex.exp = ex.level >= MAX_LEVEL ? 0 : ex.requiredExp * (g.survivalTime % LEVEL_EVERY) / LEVEL_EVERY;
+            const every = this.last ? 15 : LEVEL_EVERY;
+            ex.exp = ex.level >= MAX_LEVEL ? 0 : ex.requiredExp * (g.survivalTime % every) / every;
             if (!p.dead) {
                 p.addUltimateCharge(2.5 * dt);
                 if (p.classId === 'necromancer' && (this.soul += dt) > 2.5) { this.soul = 0; p.addSoul(1); }
@@ -129,12 +140,13 @@
             if (d > max) { p.x *= max / d; p.y *= max / d; }
             for (const [id, h] of this.press) { h.v *= Math.exp(-dt); if (h.v < 1e-4) this.press.delete(id); }
             if (this.freezeCd > 0) this.freezeCd -= dt;
-            if (p.dead && (this.respawn -= dt) <= 0) this._revive();
+            if (this.last) { if (p.dead) this._spectate(p, dt); else this._burn(p, dt); }
+            else if (p.dead && (this.respawn -= dt) <= 0) this._revive();
             if ((this.tHits += dt) >= HITS) { this.tHits %= HITS; this._sendHits(); }
             if (net.isHost && !this.over) {
                 if ((this.tScore += dt) >= 1) { this.tScore = 0; this._sendScore(); net._dropSilent(); }
                 const top = Math.max(0, ...[...this.score.values()].map((s) => s.k));
-                if (top >= GOAL || g.survivalTime >= LIMIT || net.roster.length < 2) this._end();
+                if (this.last ? this.alive.length < 2 : top >= GOAL || g.survivalTime >= LIMIT || net.roster.length < 2) this._end();
             }
         }
 
@@ -146,6 +158,30 @@
             if (gain > 0) { const ok = Math.min(gain, this.healPool); this.healPool -= ok; p.hp -= gain - ok; }
             this.lastHp = p.hp;
             p.shield = Math.min(p.shield, max * 0.35);
+        }
+
+        /** Bị loại: màn hình bám theo người còn sống gần nhất */
+        _spectate(p, dt) {
+            let best = null, near = 1e9;
+            for (const r of this.net.remotes.values()) {
+                const d = Math.hypot(r.x - p.x, r.y - p.y) - (r.id === this.watch ? 300 : 0);
+                if (r.seen && !r.dead && d < near) { near = d; best = r; }
+            }
+            if (!best) return;
+            this.watch = best.id;
+            const k = 1 - Math.exp(-5 * dt);
+            p.x += (best.x - p.x) * k; p.y += (best.y - p.y) * k;
+        }
+
+        /** Sân đã nhỏ nhất: mọi người mất máu nhanh dần để trận luôn có hồi kết */
+        _burn(p, dt) {
+            const over = this.g.survivalTime - RING_TO;
+            if (over <= 0 || this.choosing || p.godMode) return;
+            p.hp -= p.stats.maxHp * (0.02 + over * 0.002) * dt;
+            this.lastHp = Math.min(this.lastHp ?? p.hp, p.hp);
+            if (p.hp > 0) return;
+            const by = [...this.press].sort((a, b) => b[1].v - a[1].v)[0]; // Người vừa đánh mạnh nhất được tính hạ
+            this._die({ id: by ? by[0] : -1 });
         }
 
         // ==================== ĐÁNH NHAU ====================
@@ -176,6 +212,7 @@
             const h = this.press.get(from.id) || { v: 0 };
             let dmg = 40 * Math.log((1 + h.v + x) / (1 + h.v));
             h.v += x; this.press.set(from.id, h);
+            if (this.last && this.alive.length > 2) dmg *= 0.7; // Một mạng mà bị nhiều người vây: cho thêm thời gian chạy
             const s = p.stats;
             dmg *= (1 - Math.min(0.5, s.evasion || 0)) * (1 - Math.min(0.5, s.damageReduction || 0)) * 100 / (100 + Math.max(0, s.armour || 0));
             dmg = Math.min(dmg, s.maxHp * 0.4);
@@ -225,12 +262,21 @@
 
         // ==================== BẢNG ĐIỂM (chủ phòng giữ) ====================
 
-        _row(id) { if (!this.score.has(id)) this.score.set(id, { k: 0, d: 0 }); return this.score.get(id); }
-        get table() { return this.net.roster.map((p) => { const s = this._row(p.id); return [p.id, s.k, s.d]; }); }
+        _row(id) { if (!this.score.has(id)) this.score.set(id, { k: 0, d: 0, o: 0 }); return this.score.get(id); }
+        get table() { return this.net.roster.map((p) => { const s = this._row(p.id); return [p.id, s.k, s.d, s.o]; }); }
+        /** o = thứ tự bị loại ở trận sinh tử; 0 là còn sống */
+        _read(rows) { for (const s of list(rows, 6)) this.score.set(num(s[0]), { k: num(s[1]), d: num(s[2]), o: num(s[3]) }); }
+        watchOnly(id) { if (this.last) this.score.set(id, { k: 0, d: 0, o: 0.5 }); }
 
         kill(by, who) {
-            if (this.over || by === who || !this.net.roster.some((p) => p.id === by) || !this.net.roster.some((p) => p.id === who)) return;
-            this._row(by).k++; this._row(who).d++;
+            const here = (id) => this.net.roster.some((p) => p.id === id);
+            if (this.over || by === who || !here(who) || !(this.last || here(by))) return;
+            if (this.last) {
+                if (this._row(who).o) return;
+                this._row(who).o = 1 + Math.max(0, ...[...this.score.values()].map((s) => Math.floor(s.o)));
+            }
+            if (here(by)) this._row(by).k++;
+            this._row(who).d++;
             this._sendScore([by, who]);
             this._announce(by, who);
         }
@@ -242,12 +288,12 @@
             if (m.t === 'ph') this.hurt(m);
             else if (m.t === 'die' && net.isHost) this.kill(num(m.by, -1), m.i);
             else if (m.t === 'sc' && net.isClient) {
-                for (const s of list(m.s, 6)) this.score.set(num(s[0]), { k: num(s[1]), d: num(s[2]) });
+                this._read(m.s);
                 const lag = num(m.time) - g.survivalTime;
                 if (Math.abs(lag) > 0.4) g.survivalTime += lag;
                 if (Array.isArray(m.ev)) this._announce(num(m.ev[0]), num(m.ev[1]));
             } else if (m.t === 'end' && net.isClient) {
-                for (const s of list(m.s, 6)) this.score.set(num(s[0]), { k: num(s[1]), d: num(s[2]) });
+                this._read(m.s);
                 this.over = true;
             }
         }
@@ -261,6 +307,12 @@
                 g.player.addUltimateCharge(25, true);
                 g.audio.playLevelUp();
             }
+            if (this.last) {
+                const left = this.alive.length, who2 = name(who), lone = !this.net.roster.some((p) => p.id === by);
+                g.notify({ title: me ? 'BẠN ĐÃ BỊ LOẠI' : mine ? 'BẠN ĐÃ LOẠI ' + who2 : lone ? who2 + ' kiệt sức' : name(by) + ' loại ' + who2,
+                    desc: me ? 'Bạn đang xem những người còn lại.' : 'Còn ' + left + ' người.', priority: 'HIGH', color: mine ? '#93ef7c' : '#ff8aa0', icon: '☠' });
+                return;
+            }
             g.notify({ title: mine ? 'BẠN ĐÃ HẠ ' + name(who) : me ? 'BẠN BỊ ' + name(by) + ' HẠ' : name(by) + ' hạ ' + name(who),
                 desc: mine ? 'Hồi 35% máu, +25% chiêu cuối.' : me ? 'Hồi sinh sau ' + RESPAWN + ' giây.' : '', priority: mine || me ? 'HIGH' : 'MEDIUM', color: mine ? '#93ef7c' : '#ff8aa0', icon: '⚔' });
         }
@@ -270,10 +322,18 @@
             this.net._broadcast({ t: 'end', s: this.table });
         }
 
-        /** Xếp hạng: nhiều mạng hơn, rồi ít lần bị hạ hơn */
+        /** Đấu điểm: nhiều mạng hơn, rồi ít lần bị hạ hơn. Sinh tử: sống lâu hơn */
         ranking() {
-            return this.table.map(([id, k, d]) => ({ id, k, d, me: id === this.net.id, ...this.net.roster.find((p) => p.id === id) }))
-                .sort((a, b) => b.k - a.k || a.d - b.d);
+            return this.table.map(([id, k, d, o]) => ({ id, k, d, o, me: id === this.net.id, ...this.net.roster.find((p) => p.id === id) }))
+                .map((r) => ({ ...r, note: !this.last ? r.k + ' hạ · ' + r.d + ' bị hạ' : (r.o === 0.5 ? 'Chỉ xem' : r.o ? 'Bị loại' : 'Sống sót') + ' · ' + r.k + ' hạ' }))
+                .sort((a, b) => (this.last ? (b.o || 99) - (a.o || 99) : 0) || b.k - a.k || a.d - b.d);
+        }
+
+        /** Dòng đầu bảng điểm trên màn hình */
+        get headline() {
+            const clock = (t) => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), t = this.g.survivalTime;
+            if (!this.last) return clock(Math.ceil(this.left)) + ' · ' + GOAL + ' mạng thắng';
+            return 'Còn ' + this.alive.length + ' người · ' + (t < RING_FROM ? 'thu nhỏ sau ' + Math.ceil(RING_FROM - t) + 's' : t < RING_TO ? 'sân đang thu nhỏ' : 'mất máu dần!');
         }
 
         // ==================== VẼ ====================

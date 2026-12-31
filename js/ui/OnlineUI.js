@@ -13,7 +13,9 @@
             this.attempt = 0;     // Bỏ qua kết quả của lần kết nối đã hủy
             this.classId = null;
             const on = (id, fn) => $(id).addEventListener('click', fn);
-            on('btn-open-online', () => this.show());
+            this.want = 'coop';   // Chế độ sẽ đặt sẵn khi tự tạo phòng, theo nút bấm ở menu
+            on('btn-open-online', () => { this.want = 'coop'; this.show(); });
+            on('btn-open-duel', () => { this.want = 'last'; this.show(); });
             on('btn-online-back', () => { this.leave(); this.ui.showMainMenu(); });
             on('btn-room-create', () => this.create());
             on('btn-room-join', () => this.join());
@@ -42,12 +44,12 @@
         /** Bảng xếp hạng sau trận đấu nhau; phòng vẫn mở để đấu tiếp */
         showResult(ranking) {
             this.show();
-            const box = $('duel-result'), top = ranking[0], tie = ranking.filter((r) => r.k === top.k && r.d === top.d).length > 1;
+            const box = $('duel-result'), top = ranking[0], tie = ranking.filter((r) => r.k === top.k && r.d === top.d && r.o === top.o).length > 1;
             box.replaceChildren(el('h3', '', tie ? 'HÒA' : top.me ? 'BẠN THẮNG!' : top.name + ' THẮNG'));
             ranking.forEach((r, i) => {
                 const row = el('div', 'duel-row' + (r.me ? ' me' : ''));
                 row.style.setProperty('--pc', E.RemotePlayer.COLORS[r.id]);
-                row.append(el('span', '', '#' + (i + 1)), el('b', '', r.name + (r.me ? ' (bạn)' : '')), el('span', '', r.k + ' hạ · ' + r.d + ' bị hạ'));
+                row.append(el('span', '', '#' + (i + 1)), el('b', '', r.name + (r.me ? ' (bạn)' : '')), el('span', '', r.note));
                 box.append(row);
             });
             box.classList.remove('hidden');
@@ -102,6 +104,7 @@
                 this.room = room;
                 session = this.session = new E.NetSession(this.g, this);
                 session.openAsHost(name, this.classId, room.code);
+                session.setMode(this.want);
                 early.forEach((l) => session.addLink(l));
                 this._busy('');
                 this.changed();
@@ -178,6 +181,7 @@
 
         changed() {
             const s = this.session, inRoom = !!s && s.roster.length > 0;
+            $('online-title').textContent = (inRoom ? s.mode : this.want) === 'coop' ? 'HỢP TÁC ĐÁNH QUÁI · 2–6 NGƯỜI' : 'ĐẤU NHAU · NGƯỜI VỚI NGƯỜI · 2–6 NGƯỜI';
             $('online-entry').classList.toggle('hidden', inRoom);
             $('online-room').classList.toggle('hidden', !inRoom);
             $('btn-online-back').textContent = inRoom ? 'Rời Phòng' : 'Quay Lại';
@@ -201,11 +205,11 @@
             }
             const start = $('btn-room-start');
             start.classList.toggle('hidden', !s.isHost);
-            const pvp = s.mode === 'pvp', alone = pvp && s.roster.length < 2;
+            const pvp = s.mode !== 'coop', alone = pvp && s.roster.length < 2;
             document.querySelectorAll('.room-mode button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)); b.disabled = !s.isHost; });
             start.disabled = alone;
             start.textContent = pvp ? (alone ? 'Cần ít nhất 2 người' : 'Bắt Đầu Đấu (' + s.roster.length + ' người)') : s.roster.length > 1 ? 'Bắt Đầu Trận (' + s.roster.length + ' người)' : 'Bắt Đầu Một Mình (đồng đội vào sau được)';
-            $('room-hint').textContent = s.isHost ? 'Gửi mã này cho đồng đội. Họ mở game, bấm Chơi Online và nhập mã.' : 'Đang chờ chủ phòng bắt đầu…';
+            $('room-hint').textContent = s.isHost ? 'Gửi mã này cho đồng đội. Họ mở game, bấm Đấu Nhau hoặc Hợp Tác Online rồi nhập mã.' : 'Đang chờ chủ phòng bắt đầu…';
         }
 
         _renderClasses() {
@@ -260,10 +264,10 @@
 
     /** Bảng điểm trong trận đấu: chỉ dựng lại khi điểm, máu hoặc đồng hồ đổi */
     OnlineUI.prototype._duelHud = function (net, box) {
-        const d = net.duel, t = Math.ceil(d.left), p = this.g.player;
+        const d = net.duel, p = this.g.player;
         const rows = d.ranking().map((r) => { const o = r.me ? null : net.remotes.get(r.id);
             return { ...r, dead: o ? o.dead : p.dead, hp: Math.round(100 * (o ? o.hp / o.stats.maxHp : p.hp / p.stats.maxHp)) }; });
-        const head = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' · ' + E.Duel.GOAL + ' mạng thắng' + (net.isClient ? ' · ' + Math.round(net.ping) + ' ms' : '');
+        const head = d.headline + (net.isClient ? ' · ' + Math.round(net.ping) + ' ms' : '');
         const sig = head + JSON.stringify(rows);
         if (sig === this._duelSig) return;
         this._duelSig = sig;
@@ -273,7 +277,7 @@
             row.style.setProperty('--pc', E.RemotePlayer.COLORS[r.id]);
             bar.style.width = Math.max(0, Math.min(100, r.hp)) + '%';
             hp.append(bar);
-            row.append(el('b', '', r.name + (r.me ? ' (bạn)' : '')), el('span', '', r.dead ? 'Đã gục · ' + r.k : r.k + ' hạ'), hp);
+            row.append(el('b', '', r.name + (r.me ? ' (bạn)' : '')), el('span', '', d.last && r.dead ? 'Đã loại' : r.dead ? 'Đã gục · ' + r.k : r.k + ' hạ'), hp);
             box.append(row);
         }
     };

@@ -8,10 +8,11 @@
  * ========================================================================== */
 (function (E) {
     'use strict';
-    const VERSION = 'eclipse-3.3-net3';
+    const VERSION = 'eclipse-3.4-net4';
     const MAX_PLAYERS = 6;
     const SNAP = 1 / 12, STATE = 1 / 12, HITS = 1 / 15, EVENTS = 1 / 30;
     const LOST_MS = 12000;
+    const MODES = ['coop', 'pvp', 'last'];
     const MAX_BACKLOG = 120000;
     const REVIVE_RANGE = 95, REVIVE_SEC = 3;
     const FX = ['spawnSlash', 'spawnShockwave', 'spawnBeam', 'spawnLightning', 'spawnSkyStrike', 'impact'];
@@ -28,7 +29,7 @@
             this.g = engine;
             this.ui = ui;
             this.role = null;
-            this.mode = 'coop';   // 'coop' = cùng đánh quái, 'pvp' = đấu nhau
+            this.mode = 'coop';   // 'coop' = cùng đánh quái, 'pvp' = đấu điểm, 'last' = sinh tử
             this.duel = null;
             this.id = 0;
             this.roster = [];
@@ -88,7 +89,7 @@
 
         setMode(mode) {
             if (!this.isHost || this.playing) return;
-            this.mode = mode === 'pvp' ? 'pvp' : 'coop';
+            this.mode = MODES.includes(mode) ? mode : 'coop';
             this._sendRoom();
         }
 
@@ -149,7 +150,7 @@
                 case 'room':
                     this.roster = list(m.p, MAX_PLAYERS).map((p) => ({ id: num(p.id), name: txt(p.name, 16), cls: cls(p.cls) }));
                     this.hostPlaying = !!m.on;
-                    this.mode = m.md === 'pvp' ? 'pvp' : 'coop';
+                    this.mode = MODES.includes(m.md) ? m.md : 'coop';
                     if (this.playing) this._syncRemotes();
                     this.ui.changed();
                     break;
@@ -192,7 +193,7 @@
         // ==================== BẮT ĐẦU / KẾT THÚC TRẬN ====================
 
         startMatch() {
-            if (!this.isHost || this.playing || (this.mode === 'pvp' && this.roster.length < 2)) return;
+            if (!this.isHost || this.playing || (this.mode !== 'coop' && this.roster.length < 2)) return;
             this.g.mapSystem.reset();
             this.g.mapSystem.rollNewMap();
             const map = this.g.mapSystem;
@@ -209,7 +210,8 @@
             this._syncRemotes();
             this._flushEvents(); // Máy mới chỉ nhận quái qua danh sách đầy đủ dưới đây
             if (this.duel) {
-                link.send(json({ t: 'start', md: 'pvp', map: g.mapSystem.mapId, seed: g.mapSystem.seed, time: g.survivalTime, sc: this.duel.table }));
+                this.duel.watchOnly(id);
+                link.send(json({ t: 'start', md: this.mode, map: g.mapSystem.mapId, seed: g.mapSystem.seed, time: g.survivalTime, sc: this.duel.table }));
                 return;
             }
             link.send(json({ t: 'start', map: g.mapSystem.mapId, seed: g.mapSystem.seed, time: g.survivalTime, lv, x: g.player.x, y: g.player.y }));
@@ -222,7 +224,7 @@
             if (this.playing) return;
             const g = this.g, me = this.roster.find((p) => p.id === this.id);
             this.playing = true;
-            this.duel = m.md === 'pvp' ? new E.Duel(this, m) : null;
+            this.duel = m.md === 'pvp' || m.md === 'last' ? new E.Duel(this, m) : null;
             this.inbox.length = 0;
             this.known = new Map();
             this.nextNid = 0;

@@ -25,7 +25,8 @@
             <div class="menu-buttons">
                 <button id="btn-continue-run" class="btn-fantasy btn-continue hidden">Tiếp Tục Lượt Đang Chơi</button>
                 <button id="btn-start-quick" class="btn-fantasy btn-primary">Bắt Đầu Lượt Mới (Roll Map)</button>
-                <button id="btn-open-online" class="btn-fantasy btn-online">Chơi Online · Hợp Tác / Đấu Nhau</button>
+                <button id="btn-open-duel" class="btn-fantasy btn-online">⚔ Đấu Nhau · Người Với Người</button>
+                <button id="btn-open-online" class="btn-fantasy btn-online">Hợp Tác Online · Cùng Đánh Quái</button>
                 <button id="btn-open-classes" class="btn-fantasy">Chọn Nhân Vật · 15 Class</button>
                 <button id="btn-hall" class="btn-fantasy">Nhân vật đã hoàn thành <span id="hall-count">0 / 15</span></button>
                 <button id="btn-open-encyclopedia" class="btn-fantasy">Bách Khoa • Support • Synergy • Map</button>
@@ -44,7 +45,7 @@
     <section id="screen-online" class="screen-overlay hidden">
         <div class="panel-frame online-frame">
             <div class="panel-header">
-                <h2>CHƠI ONLINE · 2–6 NGƯỜI</h2>
+                <h2 id="online-title">CHƠI ONLINE · 2–6 NGƯỜI</h2>
                 <button id="btn-online-back" class="btn-fantasy">Quay Lại</button>
             </div>
             <div class="panel-body">
@@ -71,7 +72,8 @@
                     </div>
                     <div class="room-mode" role="group" aria-label="Chế độ chơi">
                         <button type="button" data-mode="coop" aria-pressed="true"><b>Hợp tác</b><span>Cùng nhau đánh quái và Boss</span></button>
-                        <button type="button" data-mode="pvp" aria-pressed="false"><b>Đấu nhau</b><span>10 mạng thắng · 6 phút · không có quái</span></button>
+                        <button type="button" data-mode="pvp" aria-pressed="false"><b>Đấu điểm</b><span>Người đánh người · có hồi sinh · 10 mạng thắng · 6 phút</span></button>
+                        <button type="button" data-mode="last" aria-pressed="false"><b>Sinh tử</b><span>Người đánh người · một mạng · sống sót cuối cùng thắng</span></button>
                     </div>
                     <div id="duel-result" class="duel-result hidden"></div>
                     <div id="room-hint" class="muted"></div>

@@ -686,6 +686,16 @@
         const p={hp:10,shield:999,stats:{maxHp:100}},d=Object.create(D.prototype);d.lastHp=10;p.hp=100;d._limitHealing(p,.016);
         assert(p.hp<=22.1 && p.shield===35,'Máu '+p.hp);
     });
+    test('Sinh tử — một mạng, người sống cuối cùng thắng, sân thu nhỏ',()=>{
+        const D=Eclipse.Duel,g={survivalTime:0,player:{dead:false,stats:{maxHp:100},heal(){},addUltimateCharge(){}},audio:{playLevelUp(){}},notify(){}};
+        const net={g,id:0,isHost:true,remotes:new Map(),roster:[0,1,2,3].map(id=>({id,name:'P'+id})),_broadcast(){}};
+        const d=new D(net,{md:'last'});
+        assert(D.ringAt(800,0)===800 && D.ringAt(800,150)===170 && D.ringAt(800,999)===170 && D.levelAt(30,true)===8);
+        d.kill(0,2);d.kill(0,2);assert(d.alive.length===3 && d._row(0).k===1,'Không bị loại hai lần');
+        d.watchOnly(3);d.kill(-1,1);assert(d.alive.length===1);
+        assert(d.ranking().map(r=>r.id).join()==='0,1,2,3','Thứ hạng '+d.ranking().map(r=>r.id));
+        d.kill(1,0);assert(d.ranking()[0].id===0,'Cùng gục thì người gục sau thắng');
+    });
     test('Tiết kiệm máy — nhịp khung đều theo màn hình và ô HUD không ghi lại giá trị cũ',()=>{
         const run=(hz,mode,player)=>{const g=Object.create(Eclipse.GameEngine.prototype);g.settings={frameMode:mode};g.player=player;g._menuRes=!player;let n=0;
             for(let i=0;i<hz*4;i++){const due=g._dueFrame(i*1000/hz+1);if(i>=hz*2&&due)n++;}return n/2;};

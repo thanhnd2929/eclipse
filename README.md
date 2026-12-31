@@ -20,8 +20,8 @@ Auto Q mặc định tắt. Khi bật, chiêu sẽ tự kích hoạt lúc đầy
 
 ## Chơi online 2–6 người
 
-1. Một người bấm **Chơi Online · Hợp Tác / Đấu Nhau → Tạo Phòng Mới** rồi gửi mã 6 số cho cả nhóm.
-2. Những người khác mở game trên máy của mình, bấm **Chơi Online**, nhập mã và chọn nhân vật.
+1. Một người bấm **Hợp Tác Online** (hoặc **Đấu Nhau**) **→ Tạo Phòng Mới** rồi gửi mã 6 số cho cả nhóm.
+2. Những người khác mở game trên máy của mình, bấm **Hợp Tác Online** hoặc **Đấu Nhau**, nhập mã và chọn nhân vật.
 3. Chủ phòng bấm **Bắt Đầu Trận**. Người vào muộn vẫn tham gia được và nhận cấp gần bằng cả đội.
 
 - Mỗi quái bị hạ đều cho EXP tất cả mọi người. Ai cũng tự chọn thẻ và Support của mình. Máu và số lượng quái tăng theo số người.
@@ -36,7 +36,11 @@ Auto Q mặc định tắt. Khi bật, chiêu sẽ tự kích hoạt lúc đầy
 
 ### Đấu nhau
 
-Trong phòng chờ, chủ phòng chọn **Đấu nhau** rồi bấm **Bắt Đầu Đấu**. Cần ít nhất 2 người.
+Trong phòng chờ, chủ phòng chọn **Đấu điểm** hoặc **Sinh tử** rồi bấm **Bắt Đầu Đấu**. Cần ít nhất 2 người.
+
+**Sinh tử:** mỗi người chỉ có một mạng, bắt đầu ở cấp 6 và lên cấp mỗi 15 giây. Bị loại thì chuyển sang xem người còn sống. Sân thu nhỏ từ giây 45 đến 2:30, sau đó mọi người mất máu nhanh dần. Người sống sót cuối cùng thắng. Ai vào phòng giữa trận thì xem tới trận sau.
+
+**Đấu điểm:**
 
 - Mỗi người tự đánh cho mình, không có quái hay Boss. Ai hạ đủ 10 mạng trước thì thắng. Hết 6 phút thì người nhiều mạng nhất thắng.
 - Mọi người bắt đầu ở cấp 4 và cùng lên một cấp mỗi 18 giây. Đang chọn thẻ thì được miễn thương; sau 8 giây game tự chọn thẻ đầu tiên.
@@ -108,7 +112,7 @@ Giữ lịch sinh quái và mốc tối đa theo cài đặt đồ họa. Mức 
 
 ## Đóng gói và kiểm thử
 
-Mở `tests/test_runner.html` để chạy 49 bài kiểm thử trong trình duyệt. Nhấn F2 trong game nếu muốn thử vũ khí hoặc tạo quái ở một lượt riêng. Chạy `python build.py` từ thư mục mã nguồn để tạo lại bản HTML độc lập. Việc chơi game chỉ cần trình duyệt.
+Mở `tests/test_runner.html` để chạy 50 bài kiểm thử trong trình duyệt. Nhấn F2 trong game nếu muốn thử vũ khí hoặc tạo quái ở một lượt riêng. Chạy `python build.py` từ thư mục mã nguồn để tạo lại bản HTML độc lập. Việc chơi game chỉ cần trình duyệt.
 
 Có thêm bộ kiểm thử mô phỏng chạy bằng Node.js với Canvas phần mềm. Cài thư viện trong thư mục mã nguồn nếu muốn chạy các bài này.
 
