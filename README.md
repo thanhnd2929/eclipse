@@ -18,7 +18,7 @@ Mở **index.html** trong trình duyệt máy tính sau khi giải nén. Giữ n
 
 Auto Q mặc định tắt. Khi bật, chiêu sẽ tự kích hoạt lúc đầy năng lượng và có mục tiêu trong tầm. Vẫn dùng Q bằng tay được. Có thể đổi trong Cài đặt. Trình duyệt lưu lựa chọn cho những lần sau.
 
-## Chơi online 2–6 người
+## Chơi online: hợp tác 2–6 người, đấu nhau 2–12 người
 
 1. Một người bấm **Hợp Tác Online** (hoặc **Đấu Nhau**) **→ Tạo Phòng Mới** rồi gửi mã 6 số cho cả nhóm.
 2. Những người khác mở game trên máy của mình, bấm **Hợp Tác Online** hoặc **Đấu Nhau**, nhập mã và chọn nhân vật.
@@ -36,7 +36,7 @@ Auto Q mặc định tắt. Khi bật, chiêu sẽ tự kích hoạt lúc đầy
 
 ### Đấu nhau
 
-Trong phòng chờ, chủ phòng chọn **Đấu điểm** hoặc **Sinh tử** rồi bấm **Bắt Đầu Đấu**. Cần ít nhất 2 người.
+Trong phòng chờ, chủ phòng chọn **Đấu điểm** hoặc **Sinh tử** rồi bấm **Bắt Đầu Đấu**. Phòng đấu nhau chứa 2–12 người. Phòng trên 6 người thì chủ phòng cần mạng và máy khỏe.
 
 **Sinh tử:** mỗi người chỉ có một mạng, bắt đầu ở cấp 6 và lên cấp mỗi 15 giây. Bị loại thì chuyển sang xem người còn sống. Sân thu nhỏ từ giây 45 đến 2:30, sau đó mọi người mất máu nhanh dần. Người sống sót cuối cùng thắng. Ai vào phòng giữa trận thì xem tới trận sau.
 
@@ -46,7 +46,7 @@ Trong phòng chờ, chủ phòng chọn **Đấu điểm** hoặc **Sinh tử** 
 - Mọi người bắt đầu ở cấp 4 và cùng lên một cấp mỗi 18 giây. Đang chọn thẻ thì được miễn thương; sau 8 giây game tự chọn thẻ đầu tiên.
 - Mở bảng tạm dừng hoặc bảng chỉ số thì vẫn bị đánh.
 - Bị hạ thì hồi sinh sau 4 giây. Hạ được người khác thì hồi 35% máu và nạp 25% chiêu cuối.
-- Sát thương được quy đổi riêng để 16 nhân vật ngang sức hơn. Hút máu và khiên bị giới hạn.
+- Sát thương được quy đổi riêng: đấu tay đôi tự động, 16 nhân vật thắng xấp xỉ 50%. Bị nhiều người vây thì mỗi người gây ít sát thương hơn. Hút máu và khiên bị giới hạn.
 - Trận đấu nhau không tính vào kỷ lục sinh tồn.
 
 ## Giảm tải cho máy
@@ -85,7 +85,7 @@ Vào **Chọn nhân vật → Starfall · 9 mới**. Thanh dưới máu của nh
 | Hex Gunner | Giữ bắn liên tục để súng sáu nòng quay nhanh dần và tích nhiệt. Đủ 100 nhiệt sẽ vào Nòng Đỏ, bắn đạn nổ cháy trong 3,5 giây. Lướt để thả lựu đạn, nã shotgun và nạp 20 nhiệt. Q phóng 6 tên lửa rồi xả đạn sáu hướng trong 4 giây. |
 | Raven Shinobi | Cứ 5 phi tiêu trúng mở một câu ngọc. Đủ 3 sẽ gọi Amaterasu, lửa đen bám mục tiêu nhiều máu nhất và nhảy sang con khác khi mục tiêu chết. Lướt hóa 6 con quạ và làm choáng quái. Q làm choáng diện rộng, châm lửa đen 8 mục tiêu và gọi hộ thần trong 5 giây. |
 | Null Hunter | Áp sát để luân phiên katana, giáo xích và côn tam khúc. Mỗi đòn trúng tích một sát khí, tối đa 6. Lướt xuyên đàn quái để chém cả hàng, đầy sát khí thì hồi 60% thời gian lướt. Miễn nhiễm làm chậm. Q ám sát liên tục 4,5 giây rồi phóng giáo kết liễu. |
-| Hòn Heno | Bắn tiền trúng địch để làm đầy két, két đầy thì đánh đau hơn 60%. Lướt vào giữa đám đông để rải sạch tiền: nổ lớn, bắn xu và tạo khiên. Q gọi mưa thỏi vàng. |
+| A Hòn Heno | Bắn tiền trúng địch để làm đầy két, két đầy thì đánh đau hơn 60%. Lướt vào giữa đám đông để rải sạch tiền: nổ lớn, bắn xu và tạo khiên. Q gọi mưa thỏi vàng. |
 | Chronist | Lướt để đặt đồng hồ giữ tới 8 đạn địch. Sau 2,2 giây, đồng hồ phóng trả đạn kèm 3 mảnh thời gian. Mỗi 8 đòn trúng giảm nửa giây hồi lướt. |
 
 ## Kinh nghiệm và lưu trận
@@ -107,7 +107,7 @@ Giữ lịch sinh quái và mốc tối đa theo cài đặt đồ họa. Mức 
 - `js/core/ClassArt.js` và `js/core/SpellArt.js` vẽ các kỹ năng và hiệu ứng.
 - `js/systems/StarfallCombat.js` và `js/systems/WeaponSystem.js` điều khiển vũ khí, đạn và va chạm.
 - `js/engine/GameEngine.js` xử lý vòng lặp, lưu trận và Auto Q.
-- `js/net/` xử lý phòng online, đồng bộ trận đấu và vẽ đồng đội. `js/net/Duel.js` là chế độ đấu nhau và bảng cân bằng sát thương. `js/ui/OnlineUI.js` là màn hình phòng chờ.
+- `js/net/` xử lý phòng online, đồng bộ trận đấu và vẽ đồng đội. `js/net/Duel.js` là chế độ đấu nhau và bảng cân bằng sát thương, `js/net/DuelWire.js` là gói tin nén của chế độ này. `js/ui/OnlineUI.js` là màn hình phòng chờ.
 - `js/systems/SkyCombat.js` xử lý chọn mục tiêu, thời gian rơi, mảnh vỡ và Sunstrike.
 - `js/data/legacies.js` khai báo bộ sưu tập. `js/systems/LegacyCombat.js` xử lý chiến đấu và `js/ui/Hall.js` quản lý giao diện mở khóa.
 

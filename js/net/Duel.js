@@ -1,5 +1,5 @@
 /* ============================================================================
- * Duel — Chế độ đấu nhau (2–6 người) chạy trên phòng online có sẵn
+ * Duel — Chế độ đấu nhau (2–12 người) chạy trên phòng online có sẵn
  * ----------------------------------------------------------------------------
  * - Mỗi đối thủ là một "quái" bù nhìn trên máy này nên mọi vũ khí tự ngắm và đánh trúng như thường.
  * - Người đánh gửi sát thương thô; máy của người bị đánh tự quy đổi ra máu mất (xem hurt).
@@ -10,31 +10,30 @@
     const GOAL = 10, LIMIT = 360, RESPAWN = 4, SAFE = 2.5, PICK = 8;
     const RING_FROM = 45, RING_TO = 150, RING_MIN = 170; // Sinh tử: giây bắt đầu/kết thúc thu nhỏ, bán kính cuối
     const START_LEVEL = 4, LEVEL_EVERY = 18, MAX_LEVEL = 24;
-    const HITS = 1 / 15, HP = 5000; // Mức máu bình thường, vì vài chiêu tính theo % máu tối đa
+    const HP = 5000; // Mức máu bình thường, vì vài chiêu tính theo % máu tối đa
     /**
-     * Sát thương thô mỗi giây lên MỘT mục tiêu ở cấp 4, 12, 24 (đo bằng mô phỏng, 3 bộ thẻ ngẫu nhiên mỗi class).
-     * Sát thương gây ra được chia cho số này nên class yếu và mạnh khi đánh quái vẫn ngang nhau khi đấu.
+     * Bảng cân bằng ở cấp 6, 12, 22: sát thương thô được chia cho số này, nên số lớn hơn = đánh nhẹ hơn.
+     * Lấy từ hàng nghìn trận 1 chọi 1 tự động, chỉnh dần tới khi mọi class thắng xấp xỉ 50%.
+     * Khi đổi vũ khí hoặc chỉ số của class thì phải đo lại.
      */
     const POWER = {
-        blood_reaper: [225, 595, 600],
-        tide_warden: [125, 560, 580],
-        chronist: [185, 555, 585],
-        ash_knight: [165, 890, 1135],
-        frost_sentinel: [150, 500, 510],
-        razor_dancer: [105, 610, 365],
-        hex_gunner: [265, 675, 470],
-        storm_weaver: [200, 835, 1565],
-        necromancer: [290, 3835, 4520],
-        thorn_seer: [515, 2120, 1890],
-        raven_shinobi: [245, 825, 755],
-        void_ranger: [195, 670, 500],
-        starcaller: [270, 1210, 835],
-        sun_lancer: [215, 550, 620],
-        null_hunter: [240, 1075, 945],
-        hon_heno: [385, 1185, 800]
+        blood_reaper: [460, 1175, 1015],
+        tide_warden: [445, 1280, 1385],
+        chronist: [197, 490, 452],
+        ash_knight: [266, 838, 1000],
+        frost_sentinel: [275, 780, 920],
+        razor_dancer: [182, 570, 450],
+        hex_gunner: [295, 780, 690],
+        storm_weaver: [158, 442, 385],
+        necromancer: [222, 700, 645],
+        thorn_seer: [635, 1720, 1340],
+        raven_shinobi: [267, 670, 615],
+        void_ranger: [126, 430, 400],
+        starcaller: [206, 598, 540],
+        sun_lancer: [255, 725, 705],
+        null_hunter: [460, 1285, 1275],
+        hon_heno: [2350, 5780, 5780]
     };
-    // Chỉnh thêm theo kết quả đấu thử 4 người: trên 1 = giảm sức đánh, dưới 1 = tăng
-    const TRIM = { hon_heno: 2.4, storm_weaver: 0.5, thorn_seer: 0.55, starcaller: 0.75, chronist: 0.75, tide_warden: 1.4, blood_reaper: 1.6, frost_sentinel: 1.2 };
     const { num, list } = E.RemotePlayer.clean;
 
     class Duel {
@@ -47,7 +46,7 @@
             this._read(m.sc);
             this.foes = new Map();
             this.press = new Map();   // Áp lực sát thương gần đây của từng đối thủ
-            this.tHits = 0; this.tScore = 0; this.respawn = 0; this.pick = 0; this.freezeCd = 0; this.soul = 0;
+            this.tScore = 0; this.respawn = 0; this.pick = 0; this.freezeCd = 0; this.soul = 0;
             this.over = false;
         }
 
@@ -64,8 +63,9 @@
             for (const k of ['update', 'triggerNextMutation']) patch(g.mutationSystem, k, none);
         }
 
-        spot(id) {
-            const a = id * Math.PI * 2 / E.NetSession.MAX_PLAYERS * (this.net.roster.length > 3 ? 1 : 3), r = (this.last ? this.base : this.radius) * 0.62;
+        /** Chỗ xuất phát thứ i, chia đều quanh sân theo số người */
+        spot(i, n = this.net.roster.length) {
+            const a = i * Math.PI * 2 / Math.max(2, n), r = (this.last ? this.base : this.radius) * 0.62;
             return { x: Math.cos(a) * r, y: Math.sin(a) * r };
         }
 
@@ -143,9 +143,8 @@
             if (this.freezeCd > 0) this.freezeCd -= dt;
             if (this.last) { if (p.dead) this._spectate(p, dt); else this._burn(p, dt); }
             else if (p.dead && (this.respawn -= dt) <= 0) this._revive();
-            if ((this.tHits += dt) >= HITS) { this.tHits %= HITS; this._sendHits(); }
             if (net.isHost && !this.over) {
-                if ((this.tScore += dt) >= 1) { this.tScore = 0; this._sendScore(); net._dropSilent(); }
+                if ((this.tScore += dt) >= 3) { this.tScore = 0; net._broadcast({ t: 'sc', time: g.survivalTime }); net._dropSilent(); } // Giữ đồng hồ các máy khớp nhau
                 const top = Math.max(0, ...[...this.score.values()].map((s) => s.k));
                 if (this.last ? this.alive.length < 2 : top >= GOAL || g.survivalTime >= LIMIT || net.roster.length < 2) this._end();
             }
@@ -191,18 +190,19 @@
 
         // ==================== ĐÁNH NHAU ====================
 
-        _sendHits() {
-            const net = this.net;
+        /** Sát thương gây ra từ nhịp trước, gửi chung trong gói gộp: [người nhận, sát thương, đẩy x, đẩy y, đóng băng, làm chậm] */
+        takeHits() {
+            const out = [];
             for (const [id, e] of this.foes) {
                 const fr = e.statuses && e.statuses.freeze;
                 const fz = fr && fr.time > e._fz + 0.03 ? 1 : 0, sl = fr && fr.slowTime > e._sl + 0.03 ? fr.slowFactor : 0;
                 e._fz = fr ? fr.time : 0; e._sl = fr ? fr.slowTime : 0;
                 const push = Math.hypot(e._px, e._py);
                 if (e._raw < 0.01 && !fz && !sl && push < 1) continue;
-                const m = { t: 'ph', i: net.id, to: id, d: e._raw, x: e._px, y: e._py, fz, sl };
+                out.push([id, e._raw, e._px, e._py, fz, sl]);
                 e._raw = e._px = e._py = 0;
-                net.sendTo(id, m);
             }
+            return out;
         }
 
         /**
@@ -217,7 +217,10 @@
             const h = this.press.get(from.id) || { v: 0 };
             let dmg = 40 * Math.log((1 + h.v + x) / (1 + h.v));
             h.v += x; this.press.set(from.id, h);
-            if (this.last && this.alive.length > 2) dmg *= 0.7; // Một mạng mà bị nhiều người vây: cho thêm thời gian chạy
+            // Bị nhiều người vây cùng lúc: mỗi người gây ít hơn để còn kịp chạy; đánh tay đôi không bị ảnh hưởng
+            let gang = 0;
+            for (const q of this.press.values()) if (q.v > 0.15) gang++;
+            dmg /= 1 + 0.35 * Math.max(0, gang - 1);
             const s = p.stats;
             dmg *= (1 - Math.min(0.5, s.evasion || 0)) * (1 - Math.min(0.5, s.damageReduction || 0)) * 100 / (100 + Math.max(0, s.armour || 0));
             dmg = Math.min(dmg, s.maxHp * 0.4);
@@ -238,9 +241,8 @@
         }
 
         static reference(cls, level) {
-            const known = Object.hasOwn(POWER, cls), trim = known && TRIM[cls] || 1;
-            const p = (known ? POWER[cls] : [200, 700, 800]).map((v) => v * trim), lv = Math.max(4, Math.min(24, level));
-            return lv < 12 ? p[0] * Math.pow(p[1] / p[0], (lv - 4) / 8) : p[1] * Math.pow(p[2] / p[1], (lv - 12) / 12);
+            const p = Object.hasOwn(POWER, cls) ? POWER[cls] : [250, 700, 800], lv = Math.max(4, Math.min(24, level));
+            return lv < 12 ? p[0] * Math.pow(p[1] / p[0], (lv - 6) / 6) : p[1] * Math.pow(p[2] / p[1], (lv - 12) / 10);
         }
 
         _die(by) {
@@ -256,9 +258,9 @@
 
         _revive() {
             const g = this.g, p = g.player, foes = [...this.net.remotes.values()].filter((r) => r.seen && !r.dead);
-            let best = this.spot(this.net.id), far = -1;
-            for (let i = 0; i < 6; i++) {
-                const s = this.spot(i / (this.net.roster.length > 3 ? 1 : 3)), d = Math.min(1e6, ...foes.map((r) => Math.hypot(r.x - s.x, r.y - s.y)));
+            let best = this.spot(0), far = -1;
+            for (let i = 0; i < 12; i++) {
+                const s = this.spot(i, 12), d = Math.min(1e6, ...foes.map((r) => Math.hypot(r.x - s.x, r.y - s.y)));
                 if (d > far) { far = d; best = s; }
             }
             p.dead = false; p.hp = this.lastHp = p.stats.maxHp; p.invulnTimer = SAFE; p.vx = p.vy = 0;
@@ -271,7 +273,7 @@
         _row(id) { if (!this.score.has(id)) this.score.set(id, { k: 0, d: 0, o: 0 }); return this.score.get(id); }
         get table() { return this.net.roster.map((p) => { const s = this._row(p.id); return [p.id, s.k, s.d, s.o]; }); }
         /** o = thứ tự bị loại ở trận sinh tử; 0 là còn sống */
-        _read(rows) { for (const s of list(rows, 6)) this.score.set(num(s[0]), { k: num(s[1]), d: num(s[2]), o: num(s[3]) }); }
+        _read(rows) { for (const s of list(rows, E.NetSession.MAX_PLAYERS)) this.score.set(num(s[0]), { k: num(s[1]), d: num(s[2]), o: num(s[3]) }); }
         watchOnly(id) { if (this.last) this.score.set(id, { k: 0, d: 0, o: 0.5 }); }
 
         kill(by, who) {
@@ -283,16 +285,15 @@
             }
             if (here(by)) this._row(by).k++;
             this._row(who).d++;
-            this._sendScore([by, who]);
+            this.shareScore([by, who]);
             this._announce(by, who);
         }
 
-        _sendScore(ev) { this.net._broadcast({ t: 'sc', s: this.table, ev, time: this.g.survivalTime }); }
+        shareScore(ev) { this.net._broadcast({ t: 'sc', s: this.table, ev, time: this.g.survivalTime }); }
 
         receive(m) {
             const net = this.net, g = this.g;
-            if (m.t === 'ph') this.hurt(m);
-            else if (m.t === 'die' && net.isHost) this.kill(num(m.by, -1), m.i);
+            if (m.t === 'die' && net.isHost) this.kill(num(m.by, -1), m.i);
             else if (m.t === 'sc' && net.isClient) {
                 this._read(m.s);
                 const lag = num(m.time) - g.survivalTime;

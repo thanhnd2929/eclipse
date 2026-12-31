@@ -1,5 +1,5 @@
 /* ============================================================================
- * NetSession — Phòng chơi online 2–6 máy
+ * NetSession — Phòng chơi online: hợp tác 2–6 máy, đấu nhau 2–12 máy
  * ----------------------------------------------------------------------------
  * - Mỗi máy tự mô phỏng nhân vật của mình (di chuyển, vũ khí, EXP, thẻ) nên không có độ trễ điều khiển.
  * - Máy chủ phòng quyết định quái, Boss, đợt sinh, thời gian và đạn địch.
@@ -8,10 +8,12 @@
  * ========================================================================== */
 (function (E) {
     'use strict';
-    const VERSION = 'eclipse-3.5-net5';
-    const MAX_PLAYERS = 6;
+    const VERSION = 'eclipse-3.6-net6';
+    const MAX_PLAYERS = 12, MAX_COOP = 6; // Máu và số lượng quái chỉ được chỉnh cho tối đa 6 người
     const SNAP = 1 / 12, STATE = 1 / 12, HITS = 1 / 15, EVENTS = 1 / 30;
     const LOST_MS = 12000;
+    // Đấu nhau: loại bản ghi trong gói gộp, số nhịp mới gửi một lần cho người ở xa, lề ngoài màn hình vẫn coi là nhìn thấy
+    const REC = { state: 0, fx: 1, hit: 2 }, FAR_EVERY = 4, MARGIN = 350, DUEL_BACKLOG = 30000;
     const MODES = ['coop', 'pvp', 'last'];
     const MAX_BACKLOG = 120000;
     const REVIVE_RANGE = 95, REVIVE_SEC = 3;
@@ -59,8 +61,8 @@
                 const m = this._parse(raw);
                 if (!m || m.t !== 'hello') return;
                 if (m.v !== VERSION) { say({ t: 'no', why: 'Hai máy đang dùng hai phiên bản game khác nhau. Hãy chép cùng một bản cho mọi người.' }); return; }
-                for (let i = 1; i < MAX_PLAYERS && id == null; i++) if (!this.links.has(i)) id = i;
-                if (id == null) { say({ t: 'no', why: 'Phòng đã đủ ' + MAX_PLAYERS + ' người.' }); return; }
+                for (let i = 1; i < this.capacity && id == null; i++) if (!this.links.has(i)) id = i;
+                if (id == null || this.roster.length >= this.capacity) { id = null; say({ t: 'no', why: 'Phòng đã đủ ' + this.capacity + ' người.' }); return; }
                 link.seen = Date.now(); link.ack = 0;
                 this.links.set(id, link);
                 this.roster.push({ id, name: txt(m.name, 16) || 'Người chơi ' + (id + 1), cls: cls(m.cls) });
@@ -89,15 +91,12 @@
 
         setMode(mode) {
             if (!this.isHost || this.playing) return;
-            this.mode = MODES.includes(mode) ? mode : 'coop';
+            mode = MODES.includes(mode) ? mode : 'coop';
+            if (mode === 'coop' && this.roster.length > MAX_COOP) return;
+            this.mode = mode;
             this._sendRoom();
         }
-
-        /** Gửi tới đúng một người; máy khách gửi nhờ qua chủ phòng */
-        sendTo(id, msg) {
-            const link = this.isHost ? this.links.get(id) : this.hostLink;
-            if (link) link.send(json(msg));
-        }
+        get capacity() { return this.mode === 'coop' ? MAX_COOP : MAX_PLAYERS; }
 
         _sendRoom() {
             this._broadcast({ t: 'room', md: this.mode, p: this.roster, on: this.playing });
@@ -117,17 +116,17 @@
         _fromClient(id, link, raw) {
             if (this.links.get(id) !== link) return;
             link.seen = Date.now();
+            if (typeof raw !== 'string') { if (this.duel) this.inbox.push({ t: 'b', raw, i: id }); return; }
             const m = this._parse(raw);
             if (!m) return;
             if (m.t === 'bye') { this._dropClient(id); link.close(); }
             else if (m.t === 'cls') {
                 const p = this.roster.find((q) => q.id === id);
                 if (p && !this.playing) { p.cls = cls(m.cls); this._sendRoom(); }
-            } else if (this.duel && (m.t === 'ph' || m.t === 'die')) {
+            } else if (this.duel && (m.t === 'die')) {
                 m.i = id;
-                if (m.t === 'die' || m.to === 0) this.inbox.push(m);
-                else if (m.to !== id) this.sendTo(m.to, m);
-            } else if (this.playing && ['p', 'fx', 'h'].includes(m.t)) {
+                this.inbox.push(m);
+            } else if (this.playing && !this.duel && ['p', 'fx', 'h'].includes(m.t)) {
                 m.i = id;
                 this.inbox.push(m);
                 // Máy chủ phòng chuyển tiếp hình ảnh của người này cho những máy khách còn lại
@@ -141,7 +140,7 @@
         _fromHost(raw) {
             if (this.closed) return;
             this.hostLink.seen = Date.now();
-            if (typeof raw !== 'string') { if (this.playing) this.inbox.push({ t: 'snap', raw }); return; }
+            if (typeof raw !== 'string') { if (this.playing) this.inbox.push({ t: this.duel ? 'b' : 'snap', raw }); return; }
             const m = this._parse(raw);
             if (!m) return;
             switch (m.t) {
@@ -165,6 +164,9 @@
             this.links.delete(id);
             this.roster = this.roster.filter((p) => p.id !== id);
             if (this.playing) {
+                // Người sau có thể dùng lại số này: mọi máy phải nhận lại từ đầu
+                this.mirrors.delete(id);
+                for (const l of this.links.values()) if (l.wire) l.wire.sent.delete(id);
                 this._syncRemotes();
                 if (who) this.g.notify({ title: who.name + ' đã rời trận', desc: '', priority: 'MEDIUM', color: '#ff8aa0', icon: '•' });
             }
@@ -197,7 +199,7 @@
             this.g.mapSystem.reset();
             this.g.mapSystem.rollNewMap();
             const map = this.g.mapSystem;
-            const msg = { t: 'start', md: this.mode, map: map.mapId, seed: map.seed, time: 0, lv: 1, x: 0, y: 0 };
+            const msg = { t: 'start', md: this.mode, map: map.mapId, seed: map.seed, time: 0, lv: 1, x: 0, y: 0, n: this.matchNo = ((this.matchNo || 0) + 1) % 200 };
             for (const [, link] of this.links) { link.ack = 0; link.seen = Date.now(); }
             this._broadcast(msg);
             this._begin(msg);
@@ -211,7 +213,9 @@
             this._flushEvents(); // Máy mới chỉ nhận quái qua danh sách đầy đủ dưới đây
             if (this.duel) {
                 this.duel.watchOnly(id);
-                link.send(json({ t: 'start', md: this.mode, map: g.mapSystem.mapId, seed: g.mapSystem.seed, time: g.survivalTime, sc: this.duel.table }));
+                this.duel.shareScore();
+                this._openWire(link);
+                link.send(json({ t: 'start', md: this.mode, map: g.mapSystem.mapId, seed: g.mapSystem.seed, time: g.survivalTime, sc: this.duel.table, n: this.matchNo }));
                 return;
             }
             link.send(json({ t: 'start', map: g.mapSystem.mapId, seed: g.mapSystem.seed, time: g.survivalTime, lv, x: g.player.x, y: g.player.y }));
@@ -226,6 +230,11 @@
             this.playing = true;
             this.duel = m.md === 'pvp' || m.md === 'last' ? new E.Duel(this, m) : null;
             this.inbox.length = 0;
+            this.matchNo = num(m.n);
+            this.clock = 0; this.lastOrbit = null; this.beat = 0;
+            this.mirrors = new Map(); // Trạng thái mới nhất của từng người chơi khác (đấu nhau)
+            this.fxOf = [];           // Hiệu ứng nhận từ máy khách, chờ chuyển tiếp ở nhịp sau
+            if (this.duel) for (const l of this.isHost ? this.links.values() : [this.hostLink]) this._openWire(l);
             this.known = new Map();
             this.nextNid = 0;
             this.out = this._emptyEvents();
@@ -240,7 +249,7 @@
             this._syncRemotes();
             for (const r of this.remotes.values()) { r.x = num(m.x); r.y = num(m.y); }
             this._install();
-            const at = this.duel ? this.duel.spot(this.id) : null;
+            const at = this.duel ? this.duel.spot(this.roster.findIndex((p) => p.id === this.id)) : null;
             if (at) m = { ...m, lv: 1 };
             g.startOnlineRun(this, { classId: me ? me.cls : null, map: m.map, seed: num(m.seed, 1), time: num(m.time), level: Math.min(400, num(m.lv, 1)),
                 x: at ? at.x : num(m.x) + (this.id ? Math.cos(this.id * 2.1) * 70 : 0), y: at ? at.y : num(m.y) + (this.id ? Math.sin(this.id * 2.1) * 70 : 0) });
@@ -342,13 +351,15 @@
                     case 'e': if (this.isClient) this._applyEvents(m); break;
                     case 'w': if (this.isClient) this._applyWorld(m); break;
                     case 'over': if (this.isClient) this._finish(); break;
-                    case 'ph': case 'die': case 'sc': case 'end': if (this.duel) this.duel.receive(m); break;
+                    case 'b': this._receiveBundle(m); break;
+                    case 'die': case 'sc': case 'end': if (this.duel) this.duel.receive(m); break;
                 }
             }
         }
 
         beginStep(dt) {
             const p = this.g.player;
+            this.clock += dt;
             if (this.duel) this.duel.beginStep(dt);
             else if (this.busy && !p.dead) p.invulnTimer = Math.max(p.invulnTimer, 0.3);
             for (const r of this.remotes.values()) r.step(dt);
@@ -376,9 +387,8 @@
                 if ((this.tHits += dt) >= HITS) { this.tHits %= HITS; this._sendHits(); }
                 if (Date.now() - this.hostLink.seen > LOST_MS) { this.hostLink.close(); this._hostGone(); return; }
             }
-            // Phòng đông: gửi hình ảnh thưa hơn vì chủ phòng phải chuyển tiếp cho tất cả
-            const every = STATE * (this.roster.length > 3 ? 1.5 : 1);
-            if ((this.tState += dt) >= every) { this.tState %= every; this._sendState(); }
+            const n = this.roster.length, every = this.duel ? (n > MAX_COOP ? 1 / 8 : 1 / 10) : STATE * (n > 3 ? 1.5 : 1);
+            if ((this.tState += dt) >= every) { this.tState %= every; if (this.duel) this._sendBundles(); else this._sendState(); }
             if ((this.tHud += dt) >= 0.2) { this.tHud = 0; this.ui.hud(this); }
         }
 
@@ -394,6 +404,95 @@
             if (this.fx.length) { out.push(json({ t: 'fx', i: this.id, l: this.fx })); this.fx = []; }
             const links = this.isHost ? [...this.links.values()] : [this.hostLink];
             for (const l of links) if (l.backlog < MAX_BACKLOG) out.forEach((raw) => l.send(raw));
+        }
+
+        // ---------- Đấu nhau: mỗi nhịp một gói gộp cho mỗi máy, chỉ chứa phần thay đổi ----------
+
+        _openWire(link) {
+            const W = E.DuelWire;
+            link.wire = { out: new W.Writer(this.matchNo), in: new W.Reader(this.matchNo), sent: new Map(), ver: new Map(), hits: [] };
+        }
+
+        /** Người r có đang nhìn thấy điểm (x, y) không */
+        _sees(r, x, y) {
+            return Math.abs(x - r.x) < (r.viewW || 1920) / 2 + MARGIN && Math.abs(y - r.y) < (r.viewH || 1080) / 2 + MARGIN;
+        }
+
+        _sendBundles() {
+            const W = E.DuelWire, now = this.clock, p = this.g.player, beat = this.beat++;
+            const views = new Map(), mine = () => views.get(this.id) || views.set(this.id, W.view(this)).get(this.id);
+            const fx = this.fx.length ? [[this.id, this.fx.slice(-10)], ...this.fxOf] : this.fxOf;
+            this.fx = []; this.fxOf = [];
+            const hits = this.duel.takeHits();
+            const record = (wire, id, view, near) => {
+                if (!wire.sent.has(id)) wire.sent.set(id, new W.Tracker());
+                return [REC.state, id, ...wire.sent.get(id).diff(now, view, near)];
+            };
+            if (this.isClient) {
+                const link = this.hostLink, out = hits.map((h) => [REC.hit, ...h]);
+                if (link.backlog > DUEL_BACKLOG) { link.wire.hits.push(...out); return; }
+                // Không ai nhìn thấy mình thì không cần gửi chiêu thức
+                const near = [...this.remotes.values()].some((r) => this._sees(r, p.x, p.y));
+                if (near || beat % FAR_EVERY === 0) out.push(record(link.wire, this.id, mine(), near));
+                if (near) for (const [id, l] of fx) out.push([REC.fx, id, l]);
+                this._post(link, out);
+                return;
+            }
+            for (const [to, ...h] of hits) { const l = this.links.get(to); if (l && l.wire) l.wire.hits.push([REC.hit, this.id, ...h]); }
+            for (const [k, link] of this.links) {
+                const r = this.remotes.get(k), wire = link.wire, out = [];
+                if (!r || !wire || link.backlog > DUEL_BACKLOG) continue;
+                const nearMe = this._sees(r, p.x, p.y);
+                if (nearMe || beat % FAR_EVERY === 0) out.push(record(wire, this.id, mine(), nearMe));
+                for (const [id, mirror] of this.mirrors) {
+                    const q = this.remotes.get(id);
+                    if (id === k || !q || wire.ver.get(id) === mirror.ver) continue;
+                    const near = this._sees(r, q.bx, q.by);
+                    if (!near && (beat + id) % FAR_EVERY) continue;
+                    wire.ver.set(id, mirror.ver);
+                    if (!views.has(id)) views.set(id, mirror.view(now));
+                    out.push(record(wire, id, views.get(id), near));
+                }
+                for (const [id, l] of fx) {
+                    const seen = id === k ? [] : l.filter((f) => this._sees(r, num(f[1]), num(f[2])));
+                    if (seen.length) out.push([REC.fx, id, seen]);
+                }
+                this._post(link, out);
+            }
+        }
+
+        _post(link, out) {
+            const all = [...link.wire.hits, ...out];
+            link.wire.hits = [];
+            if (all.length) link.send(link.wire.out.encode(all));
+        }
+
+        _receiveBundle(m) {
+            const link = this.isHost ? this.links.get(m.i) : this.hostLink;
+            if (!link || !link.wire || !this.duel) return;
+            let recs;
+            try { recs = link.wire.in.decode(m.raw); } catch (err) { console.warn('Gói tin hỏng', err); return; }
+            for (const rec of list(recs, 400)) {
+                if (!Array.isArray(rec)) continue;
+                const [type, who, ...rest] = rec;
+                if (type === REC.hit) {
+                    // Máy khách ghi người nhận, chủ phòng ghi người đánh
+                    const [d, x, y, fz, sl] = rest, hit = { i: this.isHost ? m.i : who, d, x: num(x), y: num(y), fz, sl };
+                    if (this.isClient || who === this.id) this.duel.hurt(hit);
+                    else { const l = who !== m.i && this.links.get(who); if (l && l.wire && l.wire.hits.length < 200) l.wire.hits.push([REC.hit, m.i, ...rest.slice(0, 5).map((v) => num(v))]); }
+                    continue;
+                }
+                const id = this.isHost ? m.i : who, r = this.remotes.get(id);
+                if (type === REC.state) {
+                    if (!this.mirrors.has(id)) this.mirrors.set(id, new E.DuelWire.Mirror());
+                    const mirror = this.mirrors.get(id);
+                    if (mirror.apply(this.clock, rest) && r) r.apply(mirror.packet(this.clock));
+                } else if (type === REC.fx && r) {
+                    const l = list(rest[0], 26).filter(Array.isArray);
+                    this._playFx({ l });
+                    if (this.isHost && this.links.size > 1) this.fxOf.push([id, l]);
+                }
+            }
         }
 
         _playFx(m) {
@@ -863,6 +962,7 @@
     }
 
     NetSession.MAX_PLAYERS = MAX_PLAYERS;
+    NetSession.MAX_COOP = MAX_COOP;
     NetSession.VERSION = VERSION;
     E.NetSession = NetSession;
 })(window.Eclipse = window.Eclipse || {});

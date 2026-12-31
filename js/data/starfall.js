@@ -39,7 +39,7 @@
             'Cận chiến • Thể chất • Ám sát','Thân thể trời ban','Miễn nhiễm làm chậm. Mỗi đòn chém trúng tích một sát khí, tối đa 6. Lướt chém mọi kẻ địch trên đường đi, mỗi sát khí tăng thêm 35% sát thương gốc. Đủ 6 sát khí, nhát lướt gây gấp ba lên quái thường dưới 30% máu và hồi 60% thời gian lướt.',
             'Thiên Dữ Bộc Phát','Trong 4,5 giây, đánh nhanh hơn 80% và liên tục ám sát quái xung quanh bằng tàn ảnh. Kết thúc bằng cú phóng giáo xích vào mục tiêu nhiều máu nhất.',
             [172,1.3,16,17,1.1,.16,256],{armorPenetration:.22,evasion:.14,critDamageBonus:.75}],
-        ['hon_heno','HÒN HENO','Đại Gia Nghìn Tỷ','#ffcf3f','#7dffa0','cash_cannon',
+        ['hon_heno','A HÒN HENO','Đại Gia Nghìn Tỷ','#ffcf3f','#7dffa0','cash_cannon',
             'Tiền • Diện rộng • Cực mạnh','Tiền đẻ ra tiền','Mỗi tờ tiền trúng địch bỏ thêm tiền vào két, tối đa 100 tỷ. Két càng đầy, súng phóng tiền càng đau, tối đa +60%. Lướt để rải sạch két: tiền nổ quanh chỗ đứng, bắn xu ra mọi hướng và tạo khiên. Két đầy thì nổ to nhất, hồi 50% thời gian lướt.',
             'Mưa tiền nghìn tỷ','Tạo khiên 30% máu, làm đầy két rồi cho 14 thỏi vàng rơi trúng địch. Kết thúc bằng một thỏi vàng khổng lồ. Vàng rơi xóa đạn quanh điểm chạm đất.',
             [230,2.0,30,19,1.12,.18,232],{areaOfEffect:1.12,damageReduction:.08,critDamageBonus:.6}]

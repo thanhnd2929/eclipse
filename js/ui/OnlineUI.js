@@ -181,7 +181,7 @@
 
         changed() {
             const s = this.session, inRoom = !!s && s.roster.length > 0;
-            $('online-title').textContent = (inRoom ? s.mode : this.want) === 'coop' ? 'HỢP TÁC ĐÁNH QUÁI · 2–6 NGƯỜI' : 'ĐẤU NHAU · NGƯỜI VỚI NGƯỜI · 2–6 NGƯỜI';
+            $('online-title').textContent = (inRoom ? s.mode : this.want) === 'coop' ? 'HỢP TÁC ĐÁNH QUÁI · 2–6 NGƯỜI' : 'ĐẤU NHAU · NGƯỜI VỚI NGƯỜI · 2–12 NGƯỜI';
             $('online-entry').classList.toggle('hidden', inRoom);
             $('online-room').classList.toggle('hidden', !inRoom);
             $('btn-online-back').textContent = inRoom ? 'Rời Phòng' : 'Quay Lại';
@@ -191,7 +191,8 @@
             $('room-code').textContent = s.code.replace(/(\d{3})(\d{3})/, '$1 $2');
             const box = $('room-players');
             box.replaceChildren();
-            for (let i = 0; i < E.NetSession.MAX_PLAYERS; i++) {
+            box.classList.toggle('many', s.capacity > 6);
+            for (let i = 0; i < s.capacity; i++) {
                 const p = s.roster[i], row = el('div', 'room-player' + (p ? '' : ' empty'));
                 if (p) {
                     const c = E.CLASS_MAP[p.cls], img = el('img');
@@ -206,7 +207,7 @@
             const start = $('btn-room-start');
             start.classList.toggle('hidden', !s.isHost);
             const pvp = s.mode !== 'coop', alone = pvp && s.roster.length < 2;
-            document.querySelectorAll('.room-mode button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)); b.disabled = !s.isHost; });
+            document.querySelectorAll('.room-mode button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)); b.disabled = !s.isHost || (b.dataset.mode === 'coop' && s.roster.length > E.NetSession.MAX_COOP); });
             start.disabled = alone;
             start.textContent = pvp ? (alone ? 'Chờ đối thủ vào (1/2)' : 'Bắt Đầu Đấu (' + s.roster.length + ' người)') : s.roster.length > 1 ? 'Bắt Đầu Trận (' + s.roster.length + ' người)' : 'Bắt Đầu Một Mình (đồng đội vào sau được)';
             $('room-hint').textContent = alone && s.isHost ? 'Phòng mới có mình bạn. Gửi mã này cho đối thủ; khi họ vào phòng thì nút Bắt Đầu Đấu mới sáng lên.' : s.isHost ? 'Gửi mã này cho đồng đội. Họ mở game, bấm Đấu Nhau hoặc Hợp Tác Online rồi nhập mã.' : 'Chế độ do chủ phòng chọn. Đang chờ chủ phòng bắt đầu…';
@@ -241,6 +242,7 @@
         hud(net) {
             const box = $('net-team');
             if (net.duel) { this._duelHud(net, box); return; }
+            box.classList.remove('many');
             const rows = [...net.remotes.values()];
             while (box.children.length > rows.length + 1) box.lastChild.remove();
             if (!box.children.length) box.append(el('div', 'net-head'));
@@ -267,10 +269,11 @@
         const d = net.duel, p = this.g.player;
         const rows = d.ranking().map((r) => { const o = r.me ? null : net.remotes.get(r.id);
             return { ...r, dead: o ? o.dead : p.dead, hp: Math.round(100 * (o ? o.hp / o.stats.maxHp : p.hp / p.stats.maxHp)) }; });
-        const head = d.headline + (net.isClient ? ' · ' + Math.round(net.ping) + ' ms' : '');
+        const head = d.headline;
         const sig = head + JSON.stringify(rows);
         if (sig === this._duelSig) return;
         this._duelSig = sig;
+        box.classList.toggle('many', rows.length > 6);
         box.replaceChildren(el('div', 'net-head', head));
         for (const r of rows) {
             const row = el('div', 'net-mate' + (r.dead ? ' down' : '')), hp = el('div', 'net-hp'), bar = el('i');

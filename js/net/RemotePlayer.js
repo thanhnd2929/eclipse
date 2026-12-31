@@ -2,7 +2,8 @@
 (function (E) {
     'use strict';
     const TAU = Math.PI * 2;
-    const COLORS = ['#ffd35c', '#5fd0ff', '#ff86b7', '#93ef7c', '#c9a2ff', '#ffa25e'];
+    const COLORS = ['#ffd35c', '#5fd0ff', '#ff86b7', '#93ef7c', '#c9a2ff', '#ffa25e',
+        '#ff6b6b', '#4fe0c4', '#e8e8f2', '#b5c94a', '#8f9bff', '#d99a6c'];
     const num = (v, d = 0) => (typeof v === 'number' && isFinite(v) ? v : d);
     const col = (s, d = '#ffffff') => (typeof s === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(s) ? s : d);
     const txt = (s, n = 160) => String(s == null ? '' : s).replace(/[<>&"'`]/g, '').slice(0, n);
@@ -182,6 +183,7 @@
 
     RemotePlayer.pack = pack;
     RemotePlayer.COLORS = COLORS;
+    RemotePlayer.ZONES = ZONES;
     RemotePlayer.clean = { num, col, txt, list };
     E.RemotePlayer = RemotePlayer;
 })(window.Eclipse = window.Eclipse || {});

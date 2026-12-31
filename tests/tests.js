@@ -602,7 +602,7 @@
         const [a,b]=pipe(),ui=fakeUi(),s=new Eclipse.NetSession(g,ui);
         host.addLink(a);s.openAsClient(b,name,'hex_gunner');return {s,ui,a,b};
     };
-    test('Online — phòng nhận tối đa 6 người, từ chối phiên bản khác, lọc tên',()=>{
+    test('Online — hợp tác tối đa 6 người, đấu nhau 12 người, từ chối phiên bản khác, lọc tên',()=>{
         const host=new Eclipse.NetSession({},fakeUi());host.openAsHost('<b>An</b>','ash_knight','123456');
         assert(!/[<>]/.test(host.roster[0].name),'Tên phải sạch thẻ HTML');
         const [a,b]=pipe();let reply;host.addLink(a);b.ondata=(d)=>{reply=JSON.parse(d);};
@@ -613,6 +613,11 @@
         const late=joinRoom(host,'P6');
         assert(host.roster.length===6 && late.ui.why.includes('6'),'Người thứ 7 bị từ chối');
         host._dropClient(3);assert(joinRoom(host,'Mới').s.id===3,'Chỗ trống được dùng lại');
+        host.setMode('last');for(let i=6;i<12;i++)joinRoom(host,'P'+i);
+        assert(host.roster.length===12 && new Set(host.roster.map(p=>p.id)).size===12 && all[0].s.roster.length===12,'Đấu nhau nhận 12 người');
+        assert(joinRoom(host,'P13').ui.why.includes('12') && host.roster.length===12);
+        host.setMode('coop');assert(host.mode==='last','Quá 6 người thì không đổi sang hợp tác');
+        assert(new Set(Eclipse.RemotePlayer.COLORS).size===12);
     });
     test('Online — sát thương máy khách tới chủ phòng, quái chết do chủ phòng xác nhận',()=>{
         const mkG=()=>({enemies:[],activeBosses:[],survivalTime:12,statusSystem:new Eclipse.StatusEffectSystem(null),deaths:[],
@@ -692,16 +697,38 @@
         host.openAsHost('A','ash_knight','123456');host.setMode('pvp');
         const net=[host,joinRoom(host,'B',G[1]).s,joinRoom(host,'C',G[2]).s];
         assert(net[2].mode==='pvp','Máy khách phải thấy chế độ phòng');
-        net.forEach((n,i)=>{G[i].net=n;n.playing=true;n.inbox=[];n.remotes=new Map(n.roster.filter(p=>p.id!==n.id).map(p=>[p.id,new Eclipse.RemotePlayer(p,G[i])]));n.duel=new Eclipse.Duel(n,{});});
+        net.forEach((n,i)=>{G[i].net=n;n.playing=true;n.inbox=[];n.remotes=new Map(n.roster.filter(p=>p.id!==n.id).map(p=>[p.id,new Eclipse.RemotePlayer(p,G[i])]));n.duel=new Eclipse.Duel(n,{});
+            Object.assign(n,{matchNo:1,clock:0,beat:0,mirrors:new Map(),fxOf:[],fx:[]});for(const l of n.isHost?n.links.values():[n.hostLink])n._openWire(l);});
+        const hear=(n)=>{const box=n.inbox;n.inbox=[];box.forEach(m=>m.t==='b'?n._receiveBundle(m):n.duel.receive(m));};
         for(const r of net[1].remotes.values())net[1].duel._sync(r);
-        const foe=net[1].duel.foes.get(2);foe.hp-=900;net[1].duel.collect(foe);net[1].duel._sendHits();
-        assert(host.inbox.length===0 && net[2].inbox.length===1,'Chủ phòng chỉ chuyển tiếp, không tự nhận đòn');
-        net[2].inbox.forEach(m=>net[2].duel.receive(m));
+        const foe=net[1].duel.foes.get(2);foe.hp-=900;net[1].duel.collect(foe);net[1]._post(net[1].hostLink,net[1].duel.takeHits().map(h=>[2,...h]));
+        hear(host);host._post(host.links.get(2),[]);assert(net[2].inbox.length===1 && net[1].inbox.length===0,'Chỉ người bị đánh nhận đòn');hear(net[2]);
         assert(G[2].player.hp<100 && G[2].player.hp>=60 && G[0].player.hp===100,'Một đòn không quá 40% máu');
         G[2].player.invulnTimer=1;const hp=G[2].player.hp;net[2].duel.hurt({i:1,d:1e6});assert(G[2].player.hp===hp,'Miễn thương thì không mất máu');
         G[2].player.invulnTimer=0;for(let i=0;i<60 && !G[2].player.dead;i++){net[2].duel.press.clear();net[2].duel.hurt({i:1,d:1e6});}
-        assert(G[2].player.dead);host.inbox.forEach(m=>host.duel.receive(m));net[1].inbox.forEach(m=>net[1].duel.receive(m));
+        assert(G[2].player.dead);hear(host);hear(net[1]);
         assert(host.duel.table[1][1]===1 && host.duel.table[2][2]===1 && net[1].duel.ranking()[0].id===1,'Điểm phải khớp ở mọi máy');
+    });
+    test('Đấu nhau — gói tin nén: đọc lại đúng, chỉ gửi phần thay đổi, gói hỏng không làm lỗi',()=>{
+        const W=Eclipse.DuelWire,w=new W.Writer(3),r=new W.Reader(3),v=[0,-32,95,96,-4096,4095,4096,-70000,123456789,.25,-7.31,'máu','máu',null,[1,[2,'#ffffff']],Array(40).fill(5)];
+        for(let i=0;i<2;i++)assert(JSON.stringify(r.decode(w.encode(v)))===JSON.stringify(v),'Lần '+i);
+        assert(new W.Reader(4).decode(w.encode([1]))===null,'Bỏ gói của trận khác');
+        for(const bad of [[],[3,211],[3,228,200,1],[3,229,255,255,255,1]]){let err=false;try{new W.Reader(3).decode(new Uint8Array(bad).buffer);}catch(e){err=true;}assert(err,'Gói hỏng phải báo lỗi');}
+        const p=new Eclipse.Player('hex_gunner',new Eclipse.ModifierSystem(),new Eclipse.BuffSystem(),null,null,null),shots=[],zones=[];
+        const g={player:p,mastery:new Eclipse.ClassMechanics(p),expSystem:{level:7},viewWidth:1600,viewHeight:900,weaponSystem:{orbitalAngle:0,starMotes:2,slots:[{id:'hex_gatling',level:3}],summons:[],projectilePool:{active:shots},zones}};
+        const net={g,clock:0,busy:false},t=new W.Tracker(),m=new W.Mirror(),sizes=[];
+        const send=(near=true)=>{const raw=w.encode([[0,1,...t.diff(net.clock,W.view(net),near)]]);sizes.push(raw.byteLength);const rec=r.decode(raw)[0];m.apply(net.clock,rec.slice(2));return m.packet(net.clock);};
+        let d=send();assert(d.x===Math.round(p.x) && d.lv===7 && d.w[0][1]===3 && d.vw===1600);
+        shots.push({x:0,y:0,vx:300,vy:0,radius:5,color:'#ffffff',shape:'bullet',weaponId:'hex_gatling',life:2,maxLife:2,distTraveled:0});
+        zones.push({kind:'burning',x:5,y:6,radius:40,color:'#ff8800',timer:3,maxTimer:3},{kind:'cast',hidden:true});send();
+        for(let i=0;i<10;i++){net.clock+=.1;p.x+=20;shots[0].x+=30;shots[0].life-=.1;zones[0].timer-=.1;d=send();}
+        assert(sizes.slice(-8).every(n=>n<16),'Đạn bay thẳng không tốn thêm dữ liệu: '+sizes);
+        assert(d.pr.length===1 && Math.abs(d.pr[0][0]-300)<15 && d.z.length===1 && Math.abs(d.z[0].timer-2)<.2 && d.x===Math.round(p.x));
+        shots[0].vx=-300;net.clock+=.1;d=send();assert(d.pr[0][2]===-300,'Đổi hướng phải gửi lại');
+        shots.length=0;d=send();assert(!d.pr.length);d=send(false);assert(!d.z.length);d=send();assert(d.z.length===1,'Lại gần thì thấy lại');
+        const late=new W.Mirror();assert(late.apply(0,[0,[0,5]])===false,'Chưa có gói đầy đủ thì chưa dùng');
+        m.apply(0,[0,[99,1,'x',2],null,[77,1],[0,'a',[1]],[0,999,[1,2]]]);
+        const q=new Eclipse.RemotePlayer({id:1,name:'X',cls:'hex_gunner'},{});q.apply(m.packet(0));q.step(.016);assert(isFinite(q.x));
     });
     test('Đấu nhau — hút máu bị giới hạn, cấp độ theo đồng hồ, đủ hệ số cho mọi class',()=>{
         const D=Eclipse.Duel;
