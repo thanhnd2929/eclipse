@@ -8,13 +8,13 @@
  * ========================================================================== */
 (function (E) {
     'use strict';
-    const VERSION = 'eclipse-3.6-net6';
+    const VERSION = 'eclipse-3.7-net7';
     const MAX_PLAYERS = 12, MAX_COOP = 6; // Máu và số lượng quái chỉ được chỉnh cho tối đa 6 người
     const SNAP = 1 / 12, STATE = 1 / 12, HITS = 1 / 15, EVENTS = 1 / 30;
     const LOST_MS = 12000;
     // Đấu nhau: loại bản ghi trong gói gộp, số nhịp mới gửi một lần cho người ở xa, lề ngoài màn hình vẫn coi là nhìn thấy
     const REC = { state: 0, fx: 1, hit: 2 }, FAR_EVERY = 4, MARGIN = 350, DUEL_BACKLOG = 30000;
-    const MODES = ['coop', 'pvp', 'last'];
+    const MODES = ['coop', 'fight', 'pvp', 'last'];
     const MAX_BACKLOG = 120000;
     const REVIVE_RANGE = 95, REVIVE_SEC = 3;
     const FX = ['spawnSlash', 'spawnShockwave', 'spawnBeam', 'spawnLightning', 'spawnSkyStrike', 'impact'];
@@ -31,7 +31,8 @@
             this.g = engine;
             this.ui = ui;
             this.role = null;
-            this.mode = 'coop';   // 'coop' = cùng đánh quái, 'pvp' = đấu điểm, 'last' = sinh tử
+            this.mode = 'coop';   // 'coop' = cùng đánh quái, 'fight' = đối kháng nhìn ngang, 'pvp' = đấu điểm, 'last' = sinh tử
+            this.arena = null;    // Buổi đấu đối kháng đang diễn ra (E.FightArena)
             this.duel = null;
             this.id = 0;
             this.roster = [];
@@ -69,6 +70,7 @@
                 say({ t: 'welcome', id });
                 this._sendRoom();
                 if (this.playing) this._admitLate(id, link);
+                else if (this.arena) this.arena.admit(link, id);
             };
             link.onclose = () => { if (id != null) this._dropClient(id); };
         }
@@ -90,7 +92,7 @@
         }
 
         setMode(mode) {
-            if (!this.isHost || this.playing) return;
+            if (!this.isHost || this.playing || this.arena) return;
             mode = MODES.includes(mode) ? mode : 'coop';
             if (mode === 'coop' && this.roster.length > MAX_COOP) return;
             this.mode = mode;
@@ -116,10 +118,11 @@
         _fromClient(id, link, raw) {
             if (this.links.get(id) !== link) return;
             link.seen = Date.now();
-            if (typeof raw !== 'string') { if (this.duel) this.inbox.push({ t: 'b', raw, i: id }); return; }
+            if (typeof raw !== 'string') { if (this.arena) this.arena.receive(raw, id); else if (this.duel) this.inbox.push({ t: 'b', raw, i: id }); return; }
             const m = this._parse(raw);
             if (!m) return;
             if (m.t === 'bye') { this._dropClient(id); link.close(); }
+            else if (m.t === 'fh') { if (this.arena) this.arena.message(m, id); }
             else if (m.t === 'cls') {
                 const p = this.roster.find((q) => q.id === id);
                 if (p && !this.playing) { p.cls = cls(m.cls); this._sendRoom(); }
@@ -140,7 +143,7 @@
         _fromHost(raw) {
             if (this.closed) return;
             this.hostLink.seen = Date.now();
-            if (typeof raw !== 'string') { if (this.playing) this.inbox.push({ t: this.duel ? 'b' : 'snap', raw }); return; }
+            if (typeof raw !== 'string') { if (this.arena) this.arena.receive(raw, 0); else if (this.playing) this.inbox.push({ t: this.duel ? 'b' : 'snap', raw }); return; }
             const m = this._parse(raw);
             if (!m) return;
             switch (m.t) {
@@ -151,9 +154,12 @@
                     this.hostPlaying = !!m.on;
                     this.mode = MODES.includes(m.md) ? m.md : 'coop';
                     if (this.playing) this._syncRemotes();
+                    if (this.arena) this.arena.left(-1); // Danh sách người đổi: vẽ lại hàng chờ
                     this.ui.changed();
                     break;
                 case 'start': this._begin(m); break;
+                case 'fight': if (!this.arena) this.arena = new E.FightArena(this); this.arena.load(m); break;
+                case 'fs': case 'fend': case 'fstop': if (this.arena) this.arena.message(m); break;
                 default: if (this.playing) this.inbox.push(m);
             }
         }
@@ -170,12 +176,14 @@
                 this._syncRemotes();
                 if (who) this.g.notify({ title: who.name + ' đã rời trận', desc: '', priority: 'MEDIUM', color: '#ff8aa0', icon: '•' });
             }
+            if (this.arena) this.arena.left(id);
             this._sendRoom();
         }
 
         _hostGone() {
             if (this.closed) return;
             this.closed = true;
+            if (this.arena) this.arena.close();
             if (this.playing) {
                 this.g.player.lastDamageSource = 'Mất kết nối với chủ phòng';
                 this._finish();
@@ -186,6 +194,7 @@
         leave() {
             if (this.closed) return;
             this.closed = true;
+            if (this.arena) this.arena.close();
             if (this.playing) this._teardown();
             for (const l of this.links.values()) l.close();
             this.links.clear();
@@ -195,7 +204,8 @@
         // ==================== BẮT ĐẦU / KẾT THÚC TRẬN ====================
 
         startMatch() {
-            if (!this.isHost || this.playing || (this.mode !== 'coop' && this.roster.length < 2)) return;
+            if (!this.isHost || this.playing || this.arena || (this.mode !== 'coop' && this.roster.length < 2)) return;
+            if (this.mode === 'fight') { for (const l of this.links.values()) l.seen = Date.now(); this.arena = new E.FightArena(this); this.arena.begin(); return; }
             this.g.mapSystem.reset();
             this.g.mapSystem.rollNewMap();
             const map = this.g.mapSystem;

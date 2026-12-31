@@ -1215,7 +1215,8 @@
         startLoop() {
             this._lastTime = performance.now();
             const tick = (now) => {
-                if (this._dueFrame(now)) this._tick(now);
+                if (this.arena) this._lastTime = now; // Trận đối kháng tự vẽ, không cần vẽ menu phía sau
+                else if (this._dueFrame(now)) this._tick(now);
                 requestAnimationFrame(tick);
             };
             requestAnimationFrame(tick);

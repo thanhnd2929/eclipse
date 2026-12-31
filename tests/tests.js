@@ -755,6 +755,37 @@
         assertClose(run(144,'balanced',{}),72,1.1);assertClose(run(144,'smooth',{}),144,1.1);assertClose(run(60,'save',{}),30,1.1);assertClose(run(60,'smooth',null),30,1.1);
     });
 
+    test('Đối kháng — đủ bộ chiêu cho 16 nhân vật, cùng phím thì cùng kết quả, trận luôn kết thúc',()=>{
+        const {F,ids}=Eclipse.FightData,Sim=Eclipse.FightSim;
+        for(const c of Eclipse.CLASSES){assert(F[c.id],c.id);for(const k of ['j1','j2','j3','j4','up','dn','a1','a2','u','wu','su','x','xr','cx'])assert(F[c.id].m[k],c.id+' '+k);for(const k of ['u','wu','su'])assert(F[c.id].m[k].cd>0 && F[c.id].m[k].nm,c.id+' '+k);}
+        ids.forEach((id,n)=>{
+            const run=()=>{let r=n+3;const rnd=()=>(r=r*16807%2147483647);const S=Sim.create(id,ids[(n+5)%16],1);let a=0,b=0;for(let i=0;i<30000 && S.ph!=='over';i++){if(i%7===0)a=rnd()&511;if(i%9===0)b=rnd()&511;Sim.step(S,a,b);
+                for(const p of S.p)assert(isFinite(p.x+p.y+p.hp) && Math.abs(p.x)<=Sim.C.WALL && p.hp>=0 && p.en>=0 && p.en<=300,id+' khung '+i);}return S;};
+            const A=run(),B=run();assert(A.ph==='over' && Sim.hash(A)===Sim.hash(B),id);
+        });
+    });
+    test('Đối kháng — combo, đỡ đòn, thế thân, tuyệt chiêu tốn năng lượng',()=>{
+        const Sim=Eclipse.FightSim,{K}=Sim,start=(a='ash_knight',b='sun_lancer')=>{const S=Sim.create(a,b,1);for(let i=0;i<Sim.C.INTRO;i++)Sim.step(S,0,0);S.p[0].x=-35;S.p[1].x=35;return S;};
+        let S=start(),best=0;for(let i=0;i<150;i++){Sim.step(S,i%4<2?K.A:0,0);best=Math.max(best,S.p[1].cmb);}assert(best>=4,'Bấm J liên tiếp phải ra 4 đòn: '+best);
+        S=start();const hp=S.p[1].hp;for(let i=0;i<40;i++)Sim.step(S,i===3?K.A:0,K.D);assert(S.p[1].hp>hp-6 && S.p[1].gd<Sim.C.GUARD_MAX,'Đỡ được thì chỉ mất chút máu');
+        S=start();let sub=false;for(let i=0;i<60;i++){Sim.step(S,i%4<2?K.A:0,S.p[1].st==='hit'&&S.stop===0&&i%2?K.H:0);sub=sub||S.ev.some(e=>e.k==='sub');}assert(sub && S.p[1].sub<Sim.C.SUB_FULL,'Thế thân');
+        S=start();S.p[0].en=99;for(let i=0;i<4;i++)Sim.step(S,i===1?K.X:0,0);assert(S.p[0].mv!=='x');S=start();S.p[0].en=130;for(let i=0;i<4;i++)Sim.step(S,i===1?K.X:0,0);assert(S.p[0].mv==='x' && S.p[0].en<31 && S.cine>0);
+    });
+    test('Đối kháng — qua mạng trễ vẫn khớp từng khung, người xem vào giữa trận thấy đúng',()=>{
+        const Sim=Eclipse.FightSim,{Rollback}=Eclipse.FightNet,mk=(me)=>new Rollback(Sim.create('hon_heno','razor_dancer',1),me),A=mk(0),B=mk(1),V=mk(-1),no=()=>{},wire=[];let r=5,bytes=0,late=null;
+        const rnd=()=>(r=r*16807%2147483647),bits=[0,0];
+        for(let t=0;t<2400;t++){
+            while(wire.length && wire[0][0]<=t){const [,to,s,raw]=wire.shift();assert((to==='A'?A:B).receive(s,raw),'Gói phím');V.receive(s,raw);if(late)late.receive(s,raw);}
+            [[A,0],[B,1]].forEach(([R,s])=>{if(rnd()%8===0)bits[s]=rnd()&511;R.fix(no);if(!R.ready)return;const raw=R.input(bits[s],1);if(raw){bytes+=raw.byteLength;wire.push([t+9,s?'A':'B',s,raw]);}R.advance(no);});
+            wire.sort((a,b)=>a[0]-b[0]);while(V.ready)V.advance(no);
+            if(t===900){const d=JSON.parse(JSON.stringify(A.exportSure()));late=new Rollback(d.S,-1);late.reset(d.S,d.known,d.later);}
+            if(late)while(late.known[0]>late.S.f&&late.ready)late.advance(no);
+        }
+        assert(A.rolled>100 && bytes/2/40<400,'Dữ liệu '+bytes);let same=0;
+        for(const [f,h] of V.hashes)for(const x of [A,B,late])if(x.hashes.has(f)){assert(x.hashes.get(f)===h,'Lệch khung '+f);same++;}assert(same>8,'So '+same);
+        assert(A.receive(1,new ArrayBuffer(8))===false,'Gói sai thì bỏ');
+    });
+
     const passed = results.filter((r) => r.pass).length;
     const failed = results.length - passed;
     if (typeof document !== 'undefined') {

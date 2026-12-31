@@ -87,7 +87,7 @@
 
         _hideAllScreens() {
             const ids = [
-                'screen-main-menu', 'screen-online', 'screen-hall', 'screen-class-select', 'screen-encyclopedia',
+                'screen-main-menu', 'screen-online', 'screen-fight', 'screen-hall', 'screen-class-select', 'screen-encyclopedia',
                 'screen-statistics', 'screen-settings', 'hud-layer',
                 'modal-edict', 'modal-map-roll', 'modal-levelup', 'modal-support-pick',
                 'modal-weapon-details', 'modal-pause', 'modal-gameover', 'modal-charsheet'

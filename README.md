@@ -20,8 +20,8 @@ Auto Q mặc định tắt. Khi bật, chiêu sẽ tự kích hoạt lúc đầy
 
 ## Chơi online: hợp tác 2–6 người, đấu nhau 2–12 người
 
-1. Một người bấm **Hợp Tác Online** (hoặc **Đấu Nhau**) **→ Tạo Phòng Mới** rồi gửi mã 6 số cho cả nhóm.
-2. Những người khác mở game trên máy của mình, bấm **Hợp Tác Online** hoặc **Đấu Nhau**, nhập mã và chọn nhân vật.
+1. Một người bấm **Hợp Tác Online** (hoặc **Đối Kháng**) **→ Tạo Phòng Mới** rồi gửi mã 6 số cho cả nhóm.
+2. Những người khác mở game trên máy của mình, bấm **Hợp Tác Online** hoặc **Đối Kháng**, nhập mã và chọn nhân vật.
 3. Chủ phòng bấm **Bắt Đầu Trận**. Người vào muộn vẫn tham gia được và nhận cấp gần bằng cả đội.
 
 - Mỗi quái bị hạ đều cho EXP tất cả mọi người. Ai cũng tự chọn thẻ và Support của mình. Máu và số lượng quái tăng theo số người.
@@ -34,7 +34,23 @@ Auto Q mặc định tắt. Khi bật, chiêu sẽ tự kích hoạt lúc đầy
 
 Để cả nhóm chơi bằng một đường link, đưa thư mục game lên dịch vụ lưu trữ web tĩnh bất kỳ. Tệp `index.html` phải nằm ở thư mục gốc. Không cần máy chủ riêng.
 
-### Đấu nhau
+### Đối kháng 1 chọi 1
+
+Nhìn ngang, hai người đánh nhau, thắng 2 trên 3 hiệp, mỗi hiệp 60 giây. Phòng nhận 2–12 người: hai người đấu, những người còn lại xem trực tiếp, ai thắng ở lại đấu tiếp với người kế. Phòng chỉ có hai người thì hết trận quay về phòng để đổi nhân vật.
+
+| Phím | Tác dụng |
+|---|---|
+| A, D | Đi lùi, đi tới. |
+| S | Giữ để đỡ. Đỡ nhiều quá sẽ vỡ đỡ và bị choáng. |
+| K hoặc Space | Nhảy, bấm lần nữa trên không để nhảy tiếp. |
+| L | Lướt. Đang bị đánh mà ô L sáng thì thế thân ra sau lưng đối thủ. |
+| J | Đánh; bấm liên tiếp ra chuỗi 4 đòn. W+J hất tung, S+J quét chân. |
+| U, W+U, S+U | Ba kỹ năng riêng của từng nhân vật. |
+| I | Tuyệt chiêu, tốn 1 vạch năng lượng. |
+
+Có thể dùng phím mũi tên với bàn phím số: 1 đánh, 2 nhảy, 3 lướt, 4 kỹ năng, 5 tuyệt chiêu. Trận chỉ gửi phím bấm qua mạng, khoảng 0,2 kB/s mỗi người.
+
+### Đấu nhau nhìn từ trên xuống
 
 Trong phòng chờ, chủ phòng chọn **Đấu điểm** hoặc **Sinh tử** rồi bấm **Bắt Đầu Đấu**. Phòng đấu nhau chứa 2–12 người. Phòng trên 6 người thì chủ phòng cần mạng và máy khỏe.
 
@@ -107,6 +123,7 @@ Giữ lịch sinh quái và mốc tối đa theo cài đặt đồ họa. Mức 
 - `js/core/ClassArt.js` và `js/core/SpellArt.js` vẽ các kỹ năng và hiệu ứng.
 - `js/systems/StarfallCombat.js` và `js/systems/WeaponSystem.js` điều khiển vũ khí, đạn và va chạm.
 - `js/engine/GameEngine.js` xử lý vòng lặp, lưu trận và Auto Q.
+- `js/fight/` là chế độ đối kháng nhìn ngang 1 chọi 1: `FightData` (bộ chiêu, hệ số cân bằng), `FightSim` (luật, thuần tính toán và giống hệt nhau ở mọi máy), `FightNet` (chỉ gửi phím bấm, tính lại khi đoán sai), `FightArt`/`FightView` (vẽ), `FightArena` (vòng lặp, lượt đấu thắng ở lại).
 - `js/net/` xử lý phòng online, đồng bộ trận đấu và vẽ đồng đội. `js/net/Duel.js` là chế độ đấu nhau và bảng cân bằng sát thương, `js/net/DuelWire.js` là gói tin nén của chế độ này. `js/ui/OnlineUI.js` là màn hình phòng chờ.
 - `js/systems/SkyCombat.js` xử lý chọn mục tiêu, thời gian rơi, mảnh vỡ và Sunstrike.
 - `js/data/legacies.js` khai báo bộ sưu tập. `js/systems/LegacyCombat.js` xử lý chiến đấu và `js/ui/Hall.js` quản lý giao diện mở khóa.

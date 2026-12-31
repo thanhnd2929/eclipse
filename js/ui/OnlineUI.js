@@ -15,7 +15,7 @@
             const on = (id, fn) => $(id).addEventListener('click', fn);
             this.want = 'coop';   // Chế độ sẽ đặt sẵn khi tự tạo phòng, theo nút bấm ở menu
             on('btn-open-online', () => { this.want = 'coop'; this.show(); });
-            on('btn-open-duel', () => { this.want = 'last'; this.show(); });
+            on('btn-open-duel', () => { this.want = 'fight'; this.show(); });
             on('btn-online-back', () => { this.leave(); this.ui.showMainMenu(); });
             on('btn-room-create', () => this.create());
             on('btn-room-join', () => this.join());
@@ -180,8 +180,9 @@
         }
 
         changed() {
+            $('fight-keys').classList.toggle('hidden', (this.session && this.session.roster.length ? this.session.mode : this.want) !== 'fight');
             const s = this.session, inRoom = !!s && s.roster.length > 0;
-            $('online-title').textContent = (inRoom ? s.mode : this.want) === 'coop' ? 'HỢP TÁC ĐÁNH QUÁI · 2–6 NGƯỜI' : 'ĐẤU NHAU · NGƯỜI VỚI NGƯỜI · 2–12 NGƯỜI';
+            $('online-title').textContent = (inRoom ? s.mode : this.want) === 'coop' ? 'HỢP TÁC ĐÁNH QUÁI · 2–6 NGƯỜI' : (inRoom ? s.mode : this.want) === 'fight' ? 'ĐỐI KHÁNG 1 CHỌI 1 · PHÒNG 2–12 NGƯỜI' : 'ĐẤU NHAU · NGƯỜI VỚI NGƯỜI · 2–12 NGƯỜI';
             $('online-entry').classList.toggle('hidden', inRoom);
             $('online-room').classList.toggle('hidden', !inRoom);
             $('btn-online-back').textContent = inRoom ? 'Rời Phòng' : 'Quay Lại';
@@ -209,8 +210,8 @@
             const pvp = s.mode !== 'coop', alone = pvp && s.roster.length < 2;
             document.querySelectorAll('.room-mode button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)); b.disabled = !s.isHost || (b.dataset.mode === 'coop' && s.roster.length > E.NetSession.MAX_COOP); });
             start.disabled = alone;
-            start.textContent = pvp ? (alone ? 'Chờ đối thủ vào (1/2)' : 'Bắt Đầu Đấu (' + s.roster.length + ' người)') : s.roster.length > 1 ? 'Bắt Đầu Trận (' + s.roster.length + ' người)' : 'Bắt Đầu Một Mình (đồng đội vào sau được)';
-            $('room-hint').textContent = alone && s.isHost ? 'Phòng mới có mình bạn. Gửi mã này cho đối thủ; khi họ vào phòng thì nút Bắt Đầu Đấu mới sáng lên.' : s.isHost ? 'Gửi mã này cho đồng đội. Họ mở game, bấm Đấu Nhau hoặc Hợp Tác Online rồi nhập mã.' : 'Chế độ do chủ phòng chọn. Đang chờ chủ phòng bắt đầu…';
+            start.textContent = pvp ? (alone ? 'Chờ đối thủ vào (1/2)' : (s.mode === 'fight' ? 'Bắt Đầu Đối Kháng' : 'Bắt Đầu Đấu') + ' (' + s.roster.length + ' người)') : s.roster.length > 1 ? 'Bắt Đầu Trận (' + s.roster.length + ' người)' : 'Bắt Đầu Một Mình (đồng đội vào sau được)';
+            $('room-hint').textContent = alone && s.isHost ? 'Phòng mới có mình bạn. Gửi mã này cho đối thủ; khi họ vào phòng thì nút Bắt Đầu Đấu mới sáng lên.' : s.isHost ? 'Gửi mã này cho đồng đội. Họ mở game, bấm Đối Kháng hoặc Hợp Tác Online rồi nhập mã.' : 'Chế độ do chủ phòng chọn. Đang chờ chủ phòng bắt đầu…';
         }
 
         _renderClasses() {

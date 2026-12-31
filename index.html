@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ECLIPSE – THE ENDLESS NIGHT (v3.2)</title>
-    <link rel="stylesheet" href="styles/main.css?v=360" />
+    <link rel="stylesheet" href="styles/main.css?v=370" />
 </head>
 <body>
     <canvas id="game-canvas"></canvas>
@@ -25,7 +25,7 @@
             <div class="menu-buttons">
                 <button id="btn-continue-run" class="btn-fantasy btn-continue hidden">Tiếp Tục Lượt Đang Chơi</button>
                 <button id="btn-start-quick" class="btn-fantasy btn-primary">Bắt Đầu Lượt Mới (Roll Map)</button>
-                <button id="btn-open-duel" class="btn-fantasy btn-online">⚔ Đấu Nhau · Người Với Người</button>
+                <button id="btn-open-duel" class="btn-fantasy btn-online">⚔ Đối Kháng · Người Với Người</button>
                 <button id="btn-open-online" class="btn-fantasy btn-online">Hợp Tác Online · Cùng Đánh Quái</button>
                 <button id="btn-open-classes" class="btn-fantasy">Chọn Nhân Vật · 16 Class</button>
                 <button id="btn-hall" class="btn-fantasy">Nhân vật đã hoàn thành <span id="hall-count">0 / 16</span></button>
@@ -72,6 +72,7 @@
                     </div>
                     <div class="room-mode" role="group" aria-label="Chế độ chơi">
                         <button type="button" data-mode="coop" aria-pressed="true"><b>Hợp tác</b><span>2–6 người cùng đánh quái và Boss</span></button>
+                        <button type="button" data-mode="fight" aria-pressed="false"><b>Đối kháng</b><span>1 chọi 1 nhìn ngang · combo, tuyệt chiêu · thắng ở lại, tối đa 12 người</span></button>
                         <button type="button" data-mode="pvp" aria-pressed="false"><b>Đấu điểm</b><span>2–12 người đánh nhau · có hồi sinh · 10 mạng thắng · 6 phút</span></button>
                         <button type="button" data-mode="last" aria-pressed="false"><b>Sinh tử</b><span>2–12 người đánh nhau · một mạng · sống sót cuối cùng thắng</span></button>
                     </div>
@@ -80,9 +81,30 @@
                     <div id="room-players" class="room-players"></div>
                 </div>
                 <div id="online-status" class="online-status" role="status"></div>
+                <div id="fight-keys" class="fight-keys hidden">
+                    <b>Phím đối kháng</b>
+                    <span><kbd>A</kbd><kbd>D</kbd> đi</span><span><kbd>S</kbd> đỡ</span><span><kbd>K</kbd> nhảy (2 lần)</span><span><kbd>L</kbd> lướt · đang bị đánh: thế thân</span>
+                    <span><kbd>J</kbd> đánh, bấm liên tiếp ra combo</span><span><kbd>W</kbd>+<kbd>J</kbd> hất tung</span><span><kbd>S</kbd>+<kbd>J</kbd> quét chân</span>
+                    <span><kbd>U</kbd> <kbd>W</kbd>+<kbd>U</kbd> <kbd>S</kbd>+<kbd>U</kbd> ba kỹ năng</span><span><kbd>I</kbd> tuyệt chiêu khi đủ 1 vạch năng lượng</span>
+                </div>
                 <h3 class="online-pick">Nhân vật của bạn</h3>
                 <div id="online-classes" class="online-classes"></div>
             </div>
+        </div>
+    </section>
+
+    <!-- ==================== ĐỐI KHÁNG ==================== -->
+    <section id="screen-fight" class="screen-fight hidden" aria-label="Trận đối kháng">
+        <canvas id="fight-canvas"></canvas>
+        <div id="fight-queue" class="fight-queue hidden"></div>
+        <div id="fight-result" class="fight-box fight-result hidden" role="status">
+            <h2 id="fight-winner"></h2><p id="fight-streak"></p><p id="fight-next"></p><p id="fight-count" class="muted"></p>
+        </div>
+        <div id="fight-menu" class="fight-box hidden">
+            <h2>TRẬN ĐẤU VẪN TIẾP DIỄN</h2>
+            <button id="btn-fight-resume" class="btn-fantasy btn-primary">Đấu Tiếp</button>
+            <button id="btn-fight-room" class="btn-fantasy">Đưa Mọi Người Về Phòng Chờ</button>
+            <button id="btn-fight-leave" class="btn-fantasy">Rời Phòng</button>
         </div>
     </section>
 
@@ -419,68 +441,74 @@
 
     <!-- Nạp script theo đúng thứ tự phụ thuộc (chạy trực tiếp file:// không CORS) -->
     <!-- Đổi số v ở mọi dòng mỗi lần cập nhật để trình duyệt không trộn file cũ với file mới -->
-    <script src="js/config.js?v=360"></script>
-    <script src="js/core/EventBus.js?v=360"></script>
-    <script src="js/core/SpatialHashGrid.js?v=360"></script>
-    <script src="js/core/ObjectPool.js?v=360"></script>
-    <script src="js/core/AudioManager.js?v=360"></script>
-    <script src="js/core/SaveManager.js?v=360"></script>
-    <script src="js/core/SpriteCache.js?v=360"></script>
+    <script src="js/config.js?v=370"></script>
+    <script src="js/core/EventBus.js?v=370"></script>
+    <script src="js/core/SpatialHashGrid.js?v=370"></script>
+    <script src="js/core/ObjectPool.js?v=370"></script>
+    <script src="js/core/AudioManager.js?v=370"></script>
+    <script src="js/core/SaveManager.js?v=370"></script>
+    <script src="js/core/SpriteCache.js?v=370"></script>
 
-    <script src="js/data/classes.js?v=360"></script>
-    <script src="js/data/supports.js?v=360"></script>
-    <script src="js/data/weapons.js?v=360"></script>
-    <script src="js/data/starfall.js?v=360"></script>
-    <script src="js/data/buffs.js?v=360"></script>
-    <script src="js/data/legacies.js?v=360"></script>
-    <script src="js/data/synergies.js?v=360"></script>
-    <script src="js/data/maps.js?v=360"></script>
-    <script src="js/data/arenaEffects.js?v=360"></script>
-    <script src="js/data/enemies.js?v=360"></script>
-    <script src="js/data/mutations.js?v=360"></script>
+    <script src="js/data/classes.js?v=370"></script>
+    <script src="js/data/supports.js?v=370"></script>
+    <script src="js/data/weapons.js?v=370"></script>
+    <script src="js/data/starfall.js?v=370"></script>
+    <script src="js/data/buffs.js?v=370"></script>
+    <script src="js/data/legacies.js?v=370"></script>
+    <script src="js/data/synergies.js?v=370"></script>
+    <script src="js/data/maps.js?v=370"></script>
+    <script src="js/data/arenaEffects.js?v=370"></script>
+    <script src="js/data/enemies.js?v=370"></script>
+    <script src="js/data/mutations.js?v=370"></script>
 
-    <script src="js/systems/ModifierSystem.js?v=360"></script>
-    <script src="js/systems/DamageCalculator.js?v=360"></script>
-    <script src="js/systems/StatusEffectSystem.js?v=360"></script>
-    <script src="js/systems/ExperienceSystem.js?v=360"></script>
-    <script src="js/systems/CardRollSystem.js?v=360"></script>
-    <script src="js/systems/SupportSystem.js?v=360"></script>
-    <script src="js/systems/SynergySystem.js?v=360"></script>
-    <script src="js/systems/MutationSystem.js?v=360"></script>
-    <script src="js/systems/MapSystem.js?v=360"></script>
-    <script src="js/systems/ArenaEffectSystem.js?v=360"></script>
-    <script src="js/systems/EnemyTierSystem.js?v=360"></script>
-    <script src="js/systems/NotificationSystem.js?v=360"></script>
-    <script src="js/systems/StatisticsManager.js?v=360"></script>
-    <script src="js/core/HeroArt.js?v=360"></script>
-    <script src="js/core/SpellArt.js?v=360"></script>
-    <script src="js/core/NightSky.js?v=360"></script>
-    <script src="js/systems/ParticleSystem.js?v=360"></script>
-    <script src="js/core/ClassArt.js?v=360"></script>
-    <script src="js/systems/ClassMechanics.js?v=360"></script>
-    <script src="js/systems/SkyCombat.js?v=360"></script>
-    <script src="js/systems/StarfallCombat.js?v=360"></script>
-    <script src="js/systems/LegacyCombat.js?v=360"></script>
-    <script src="js/systems/WeaponSystem.js?v=360"></script>
-    <script src="js/systems/BuffSystem.js?v=360"></script>
-    <script src="js/systems/SpawnManager.js?v=360"></script>
+    <script src="js/systems/ModifierSystem.js?v=370"></script>
+    <script src="js/systems/DamageCalculator.js?v=370"></script>
+    <script src="js/systems/StatusEffectSystem.js?v=370"></script>
+    <script src="js/systems/ExperienceSystem.js?v=370"></script>
+    <script src="js/systems/CardRollSystem.js?v=370"></script>
+    <script src="js/systems/SupportSystem.js?v=370"></script>
+    <script src="js/systems/SynergySystem.js?v=370"></script>
+    <script src="js/systems/MutationSystem.js?v=370"></script>
+    <script src="js/systems/MapSystem.js?v=370"></script>
+    <script src="js/systems/ArenaEffectSystem.js?v=370"></script>
+    <script src="js/systems/EnemyTierSystem.js?v=370"></script>
+    <script src="js/systems/NotificationSystem.js?v=370"></script>
+    <script src="js/systems/StatisticsManager.js?v=370"></script>
+    <script src="js/core/HeroArt.js?v=370"></script>
+    <script src="js/core/SpellArt.js?v=370"></script>
+    <script src="js/core/NightSky.js?v=370"></script>
+    <script src="js/systems/ParticleSystem.js?v=370"></script>
+    <script src="js/core/ClassArt.js?v=370"></script>
+    <script src="js/systems/ClassMechanics.js?v=370"></script>
+    <script src="js/systems/SkyCombat.js?v=370"></script>
+    <script src="js/systems/StarfallCombat.js?v=370"></script>
+    <script src="js/systems/LegacyCombat.js?v=370"></script>
+    <script src="js/systems/WeaponSystem.js?v=370"></script>
+    <script src="js/systems/BuffSystem.js?v=370"></script>
+    <script src="js/systems/SpawnManager.js?v=370"></script>
 
-    <script src="js/entities/Player.js?v=360"></script>
-    <script src="js/entities/Enemy.js?v=360"></script>
-    <script src="js/entities/Boss.js?v=360"></script>
+    <script src="js/entities/Player.js?v=370"></script>
+    <script src="js/entities/Enemy.js?v=370"></script>
+    <script src="js/entities/Boss.js?v=370"></script>
 
-    <script src="js/net/vendor/peerjs.min.js?v=360"></script>
-    <script src="js/net/Transport.js?v=360"></script>
-    <script src="js/net/RemotePlayer.js?v=360"></script>
-    <script src="js/net/NetSession.js?v=360"></script>
-    <script src="js/net/DuelWire.js?v=360"></script>
-    <script src="js/net/Duel.js?v=360"></script>
+    <script src="js/net/vendor/peerjs.min.js?v=370"></script>
+    <script src="js/net/Transport.js?v=370"></script>
+    <script src="js/net/RemotePlayer.js?v=370"></script>
+    <script src="js/net/NetSession.js?v=370"></script>
+    <script src="js/net/DuelWire.js?v=370"></script>
+    <script src="js/net/Duel.js?v=370"></script>
+    <script src="js/fight/FightData.js?v=370"></script>
+    <script src="js/fight/FightSim.js?v=370"></script>
+    <script src="js/fight/FightNet.js?v=370"></script>
+    <script src="js/fight/FightArt.js?v=370"></script>
+    <script src="js/fight/FightView.js?v=370"></script>
+    <script src="js/fight/FightArena.js?v=370"></script>
 
-    <script src="js/ui/DebugPanel.js?v=360"></script>
-    <script src="js/ui/Hall.js?v=360"></script>
-    <script src="js/ui/UIManager.js?v=360"></script>
-    <script src="js/ui/OnlineUI.js?v=360"></script>
-    <script src="js/engine/GameEngine.js?v=360"></script>
-    <script src="js/main.js?v=360"></script>
+    <script src="js/ui/DebugPanel.js?v=370"></script>
+    <script src="js/ui/Hall.js?v=370"></script>
+    <script src="js/ui/UIManager.js?v=370"></script>
+    <script src="js/ui/OnlineUI.js?v=370"></script>
+    <script src="js/engine/GameEngine.js?v=370"></script>
+    <script src="js/main.js?v=370"></script>
 </body>
 </html>
