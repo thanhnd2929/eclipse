@@ -30,10 +30,11 @@
         void_ranger: [195, 670, 500],
         starcaller: [270, 1210, 835],
         sun_lancer: [215, 550, 620],
-        null_hunter: [240, 1075, 945]
+        null_hunter: [240, 1075, 945],
+        hon_heno: [385, 1185, 800]
     };
     // Chỉnh thêm theo kết quả đấu thử 4 người: trên 1 = giảm sức đánh, dưới 1 = tăng
-    const TRIM = { storm_weaver: 0.5, thorn_seer: 0.55, starcaller: 0.75, chronist: 0.75, tide_warden: 1.4, blood_reaper: 1.6, frost_sentinel: 1.2 };
+    const TRIM = { hon_heno: 2.4, storm_weaver: 0.5, thorn_seer: 0.55, starcaller: 0.75, chronist: 0.75, tide_warden: 1.4, blood_reaper: 1.6, frost_sentinel: 1.2 };
     const { num, list } = E.RemotePlayer.clean;
 
     class Duel {
@@ -157,7 +158,11 @@
             const gain = p.hp - (this.lastHp ?? p.hp);
             if (gain > 0) { const ok = Math.min(gain, this.healPool); this.healPool -= ok; p.hp -= gain - ok; }
             this.lastHp = p.hp;
-            p.shield = Math.min(p.shield, max * 0.35);
+            // Khiên cũng vậy: tối đa 3% máu mỗi giây, dồn được 15%, để không ai lướt liên tục mà bất tử
+            this.shieldPool = Math.min(max * 0.15, (this.shieldPool ?? max * 0.15) + max * 0.03 * dt);
+            const extra = p.shield - (this.lastShield ?? 0);
+            if (extra > 0) { const ok = Math.min(extra, this.shieldPool); this.shieldPool -= ok; p.shield -= extra - ok; }
+            this.lastShield = p.shield = Math.min(p.shield, max * 0.35);
         }
 
         /** Bị loại: màn hình bám theo người còn sống gần nhất */
@@ -219,6 +224,7 @@
             if (dmg > 0.01) {
                 const abs = Math.min(p.shield, dmg);
                 p.shield -= abs; p.hp -= dmg - abs; this.lastHp = Math.min(this.lastHp ?? p.hp, p.hp);
+                this.lastShield = Math.min(this.lastShield ?? 0, p.shield);
                 p.lastDamageSource = from.name;
                 if (p.hitFlash <= 0) { p.hitFlash = 0.2; g.audio.playHurt(); }
             }

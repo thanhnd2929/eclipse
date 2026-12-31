@@ -133,7 +133,7 @@
                 this.ui.isCharacterSheetOpen() || p.dead || p.ultimateCharge < Eclipse.GAME_CONFIG.ULTIMATE.MAX_CHARGE ||
                 p.activeStormTimer>0 || this.mastery.garden>0 || this.mastery.barrage || this.mastery.spirit || this.mastery.frenzy) return;
             const radius={starcaller:483,razor_dancer:378,thorn_seer:455,chronist:340,tide_warden:300,
-                hex_gunner:420,raven_shinobi:360,null_hunter:340,sun_lancer:285,ash_knight:255,storm_weaver:480,void_ranger:420,frost_sentinel:285,blood_reaper:280,necromancer:400};
+                hex_gunner:420,raven_shinobi:360,null_hunter:340,hon_heno:430,sun_lancer:285,ash_knight:255,storm_weaver:480,void_ranger:420,frost_sentinel:285,blood_reaper:280,necromancer:400};
             if (this.grid.findNearest(p.x,p.y,radius[p.classId]||320) && p.tryCastUltimate(this)) {
                 this.autoUltDelay=.95;
             }

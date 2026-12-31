@@ -23,10 +23,10 @@
     }
 
     // 1. DATA COMPLETENESS v3.2
-    test('Data Completeness v3.2: 15 Classes, 220 Weapons, 397 Passives, 41 Supports, 28 Synergies, 12 Maps, 6 Arena Effects, 14 Enemies, 5 Bosses', () => {
-        assert(Eclipse.CLASSES.length === 15, 'Expected 15 classes');
-        assert(Eclipse.WEAPONS.length === 220, 'Expected 220 weapons, got ' + Eclipse.WEAPONS.length);
-        assert(Eclipse.BUFFS.length === 397, 'Expected 397 passives, got ' + Eclipse.BUFFS.length);
+    test('Data Completeness v3.2: 16 Classes, 233 Weapons, 421 Passives, 41 Supports, 28 Synergies, 12 Maps, 6 Arena Effects, 14 Enemies, 5 Bosses', () => {
+        assert(Eclipse.CLASSES.length === 16, 'Expected 16 classes');
+        assert(Eclipse.WEAPONS.length === 233, 'Expected 233 weapons, got ' + Eclipse.WEAPONS.length);
+        assert(Eclipse.BUFFS.length === 421, 'Expected 421 passives, got ' + Eclipse.BUFFS.length);
         assert(Eclipse.SUPPORTS.length === 41, 'Expected 41 supports, got ' + Eclipse.SUPPORTS.length);
         assert(Eclipse.SYNERGIES.length === 28, 'Expected 28 synergies, got ' + Eclipse.SYNERGIES.length);
         assert(Eclipse.MAPS.length === 12, 'Expected 12 maps, got ' + Eclipse.MAPS.length);
@@ -239,7 +239,7 @@
 
     test('Starfall — 6 class kits and 5 shared weapons', () => {
         const cls=Eclipse.CLASSES.filter(c=>c.starfall);
-        assert(cls.length===9 && new Set(cls.map(c=>c.weaponId)).size===9,'Unique kits');
+        assert(cls.length===10 && new Set(cls.map(c=>c.weaponId)).size===10,'Unique kits');
         cls.forEach(c=>assert(Eclipse.WEAPON_MAP[c.weaponId].exclusiveClass===c.id,'Starter weapon'));
         assert(Eclipse.WEAPONS.filter(w=>w.starfall && !w.exclusiveClass).length===5,'Shared pool');
     });
@@ -294,7 +294,7 @@
         assert(hits===1 && !w.zones.length,'Impact once');
     });
 
-    test('3.2 — 15 bộ sưu tập, đúng chủ sở hữu và 540 mã khác biệt',()=>{
+    test('3.2 — 16 bộ sưu tập, đúng chủ sở hữu và 576 mã khác biệt',()=>{
         const ids=new Set();
         for(const hero of Eclipse.CLASSES){
             const set=Eclipse.Legacies[hero.id];
@@ -304,7 +304,7 @@
                 assert(!ids.has(d.id));ids.add(d.id);
             }
         }
-        assert(ids.size===540);
+        assert(ids.size===576);
     });
     test('3.2 — Vũ khí bị khóa, mở đúng class, ghim, lọc phần thưởng',()=>{
         const list=Eclipse.Legacies.starcaller;
@@ -478,7 +478,7 @@
         g=mk();g.d('KeyA','a',0);g.d('KeyA','a',500,true);g.u('KeyA','a',505);assert(g.on()==='','Nhả A thật sau khi lặp phím');
     });
 
-    test('Sức mạnh kỹ năng — cả 15 class nhận hệ số sát thương và phạm vi',()=>{
+    test('Sức mạnh kỹ năng — cả 16 class nhận hệ số sát thương và phạm vi',()=>{
         const pw=Eclipse.GAME_CONFIG.SKILL_POWER;
         Eclipse.CLASSES.forEach(c=>{
             const p=new Eclipse.Player(c.id,new Eclipse.ModifierSystem(),new Eclipse.BuffSystem(),new Eclipse.SynergySystem(),new Eclipse.EventBus());
@@ -565,6 +565,31 @@
         for(let i=0;i<460;i++)m.stepNull(.01,g);
         assert(!m.frenzy && hits.length>=29 && hits.length<=32,'Số nhát '+hits.length);
         assertClose(hits[hits.length-1].dmg,36,1e-9,'Đòn kết');
+    });
+
+    const makeHeno=(enemies)=>{
+        const {p,g,hits}=makeHunter(enemies);p.classId='hon_heno';p.dashCooldownTimer=2;p.stats.maxHp=200;
+        p.shieldGot=0;p.addShield=(v)=>{p.shieldGot+=v;};const shots=[],casts=[];
+        Object.assign(g.weaponSystem,{_spawnProjectile(){const q={pierce:0};shots.push(q);return q;},cast(z,d,land){casts.push({z,d,land});}});
+        g.particles.spawnShockwave=g.particles.spawnBurst=()=>{};g.audio.playAttack=()=>{};
+        return {p,g,hits,shots,casts,m:new Eclipse.ClassMechanics(p)};
+    };
+    test('Hòn Heno — tiền trúng địch làm đầy két, két đầy đánh mạnh hơn 60%',()=>{
+        const {g,m}=makeHeno([]);
+        assertClose(m.cashBoost(),1,1e-9);
+        for(let i=0;i<40;i++)m.projectileHit(g,{shape:'cash'},{});
+        assert(m.cash===100);assertClose(m.cashBoost(),1.6,1e-9);
+        m.cash=0;m.projectileHit(g,{shape:'coin'},{});assert(m.cash===0,'Xu rải ra không sinh tiền');
+        assert(m.exportState().cash===0 && 'volleys' in m.exportState());
+    });
+    test('Hòn Heno — lướt rải sạch két: nổ, bắn xu, tạo khiên; thỏi vàng chỉ trúng địch trong vùng',()=>{
+        const {p,g,hits,shots,casts,m}=makeHeno([{id:1,x:60,y:0,hp:100,maxHp:100,radius:10}]);
+        m.scatterCash(g);const weak=hits[0].dmg;assert(shots.length===6);
+        m.cash=100;p.shieldGot=0;m.dash(g);
+        assert(m.cash===0 && shots.length===22);assertClose(p.shieldGot,40,1e-9);assertClose(p.dashCooldownTimer,1,1e-9);
+        assertClose(hits[1].dmg/weak,4.4/1.2,1e-6);
+        const got=[];m.goldBar(g,60,0,50,.4,e=>got.push(e.id));assert(casts[0].z.sky==='gold' && !got.length);
+        casts[0].land();assert(got.join()==='1');
     });
 
     // ONLINE — hai phiên nối với nhau trong bộ nhớ, không dùng mạng thật
@@ -684,7 +709,7 @@
         for(const c of Eclipse.CLASSES)assert(D.POWER[c.id] && [4,8,12,20,24,30].every(l=>D.reference(c.id,l)>0),c.id);
         assert(D.reference('constructor',10)>0,'Tên class lạ không gây lỗi');
         const p={hp:10,shield:999,stats:{maxHp:100}},d=Object.create(D.prototype);d.lastHp=10;p.hp=100;d._limitHealing(p,.016);
-        assert(p.hp<=22.1 && p.shield===35,'Máu '+p.hp);
+        assert(p.hp<=22.1 && Math.abs(p.shield-15)<1e-9,'Máu '+p.hp);
     });
     test('Sinh tử — một mạng, người sống cuối cùng thắng, sân thu nhỏ',()=>{
         const D=Eclipse.Duel,g={survivalTime:0,player:{dead:false,stats:{maxHp:100},heal(){},addUltimateCharge(){}},audio:{playLevelUp(){}},notify(){}};

@@ -19,6 +19,8 @@
             this.effects=[];
             // Null Hunter
             this.frenzy=null;this.rush=null;
+            // Hòn Heno: tiền trong két (tỷ) và số loạt đã bắn
+            this.cash=0;this.volleys=0;
             // Raven Shinobi
             this.gaze=0;this.flames=[];this.spirit=null;
             // Hex Gunner
@@ -31,7 +33,7 @@
             }
         }
 
-        static get persisted(){return ['afterDash','charges','totems','garden','seedIndex','pins','clocks','novas','chains','defenseTimer','heat','overdrive','idle','shots','aim','barrage','gaze','flames','spirit','frenzy','rush'];}
+        static get persisted(){return ['afterDash','charges','totems','garden','seedIndex','pins','clocks','novas','chains','defenseTimer','heat','overdrive','idle','shots','aim','barrage','gaze','flames','spirit','frenzy','rush','cash','volleys'];}
         exportState(){
             const state={id:this.id};
             for(const k of ClassMechanics.persisted)state[k]=copy(this[k]);
@@ -69,6 +71,7 @@
                 case 'null_hunter':
                     if(this.frenzy)return [this.frenzy.left,4.5,`BỘC PHÁT · ${this.frenzy.left.toFixed(1)}s`];
                     return [n,6,n>=6?'SÁT KHÍ ĐẦY · SPACE':`SÁT KHÍ  ${n}/6`];
+                case 'hon_heno':return [this.cash,100,this.cash>=100?'KÉT ĐẦY · SPACE RẢI TIỀN':`KÉT TIỀN  ${Math.floor(this.cash)}/100 TỶ`];
                 case 'raven_shinobi':
                     if(this.spirit)return [this.spirit.left,5,`HỘ THẦN · ${this.spirit.left.toFixed(1)}s`];
                     return [n*5+this.gaze,15,`CÂU NGỌC  ${n}/3`];
@@ -78,6 +81,38 @@
                     return [this.heat,100,`NHIỆT  ${Math.floor(this.heat)}/100`];
                 }
                 default:return [0,1,''];
+            }
+        }
+
+        // ---- Hòn Heno: đánh bằng tiền ----
+        earn(amount){if(this.id==='hon_heno')this.cash=Math.min(100,this.cash+amount);}
+        cashBoost(){return this.id==='hon_heno'?1+.6*this.cash/100:1;}
+        /** Một thỏi vàng rơi xuống (x,y); hit(e) gây sát thương cho từng địch trong vùng */
+        goldBar(g,x,y,r,delay,hit){
+            g.weaponSystem.cast({x,y,sky:'gold',color:'#ffcf3f',radius:r},delay,()=>{
+                g.particles.impact(x,y,r,'star','#ffcf3f');
+                g.particles.spawnBurst(x,y,'#7dffa0',8,60,190,3,5,.25,.5,'shard');
+                g.audio.playExplosion();
+                for(const e of g.grid.queryRadius(x,y,r,[]))if(!e.dead)hit(e);
+            });
+        }
+        scatterCash(g){
+            const p=g.player,n=this.cash/100,w=g.weaponSystem,def=E.WEAPON_MAP.cash_cannon;
+            const dmg=this.base(g,'cash_cannon'),r=(115+125*n)*p.stats.areaOfEffect,full=n>=1;
+            this.cash=0;
+            if(full)p.dashCooldownTimer*=.5;
+            p.addShield(p.stats.maxHp*(.06+.14*n));
+            this.effect('cash',.75,p.x,p.y,{r,n});
+            g.particles.spawnShockwave(p.x,p.y,r,'#ffcf3f',.35,full?8:4);
+            g.audio.playAttack('spear');
+            for(const e of g.grid.queryRadius(p.x,p.y,r,[])){
+                g.dealPlayerHit(e,{weaponId:'cash_cannon',weaponDamage:dmg*(1.2+3.2*n),skillMultiplier:1,damageType:'physical',hitFromX:p.x,hitFromY:p.y});
+                if(!e.isBoss)e.stumbleTimer=Math.max(e.stumbleTimer||0,.4+.8*n);
+            }
+            const coins=6+Math.round(10*n);
+            for(let i=0;i<coins;i++){
+                const shot=w._spawnProjectile(p.x,p.y,i*tau/coins,520,def,dmg*.7,null,p.stats,p);
+                shot.shape='coin';shot.radius=9;shot.pierce+=3;shot.maxPierce=shot.pierce;
             }
         }
 
@@ -271,6 +306,7 @@
             const p=g.player;
             if(this.id==='hex_gunner'){this.gunDash(g);return;}
             if(this.id==='raven_shinobi'){this.ravenDash(g);return;}
+            if(this.id==='hon_heno'){this.scatterCash(g);return;}
             if(this.id==='null_hunter'){this.nullDash(g);return;}
             if(this.id==='razor_dancer'){
                 const n=this.countMarks(g);
@@ -557,6 +593,7 @@
             if(this.id==='raven_shinobi' && p.shape==='kunai' && this.charges<3 && ++this.gaze>=5){
                 this.gaze=0;this.charges++;
             }
+            if(p.shape==='cash')this.earn(3.5); // Xu rải ra khi lướt không sinh thêm tiền
             if(p.weaponId==='briar_seed')this.bloom(g,p,e,prof);
         }
         absorb(ep){

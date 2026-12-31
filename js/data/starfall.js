@@ -38,7 +38,11 @@
         ['null_hunter','NULL HUNTER','Sát Thủ Vô Chú','#b9c9b4','#7dffb0','cursed_arsenal',
             'Cận chiến • Thể chất • Ám sát','Thân thể trời ban','Miễn nhiễm làm chậm. Mỗi đòn chém trúng tích một sát khí, tối đa 6. Lướt chém mọi kẻ địch trên đường đi, mỗi sát khí tăng thêm 35% sát thương gốc. Đủ 6 sát khí, nhát lướt gây gấp ba lên quái thường dưới 30% máu và hồi 60% thời gian lướt.',
             'Thiên Dữ Bộc Phát','Trong 4,5 giây, đánh nhanh hơn 80% và liên tục ám sát quái xung quanh bằng tàn ảnh. Kết thúc bằng cú phóng giáo xích vào mục tiêu nhiều máu nhất.',
-            [172,1.3,16,17,1.1,.16,256],{armorPenetration:.22,evasion:.14,critDamageBonus:.75}]
+            [172,1.3,16,17,1.1,.16,256],{armorPenetration:.22,evasion:.14,critDamageBonus:.75}],
+        ['hon_heno','HÒN HENO','Đại Gia Nghìn Tỷ','#ffcf3f','#7dffa0','cash_cannon',
+            'Tiền • Diện rộng • Cực mạnh','Tiền đẻ ra tiền','Mỗi tờ tiền trúng địch bỏ thêm tiền vào két, tối đa 100 tỷ. Két càng đầy, súng phóng tiền càng đau, tối đa +60%. Lướt để rải sạch két: tiền nổ quanh chỗ đứng, bắn xu ra mọi hướng và tạo khiên. Két đầy thì nổ to nhất, hồi 50% thời gian lướt.',
+            'Mưa tiền nghìn tỷ','Tạo khiên 30% máu, làm đầy két rồi cho 14 thỏi vàng rơi trúng địch. Kết thúc bằng một thỏi vàng khổng lồ. Vàng rơi xóa đạn quanh điểm chạm đất.',
+            [230,2.0,30,19,1.12,.18,232],{areaOfEffect:1.12,damageReduction:.08,critDamageBonus:.6}]
     ];
     function weapon(id,name,viName,type,color,damage,perLv,cooldown,range,tags,desc,m4,m8,m12) {
         const w={id,name,viName,exclusiveClass:null,damageType:type,color,icon:id,baseDamage:damage,
@@ -73,6 +77,9 @@
     weapon('cursed_arsenal','Cursed Arsenal','Kho Chú Cụ','physical','#b9c9b4',27,6.0,.8,235,'area attack',
         'Luân phiên ba chú cụ: katana chém vòng cung, giáo xích đâm xuyên hàng, côn tam khúc quét quanh người.',
         'Tăng 20% tầm đánh của cả ba chú cụ.','Mỗi đòn đánh thêm một nhát dội bằng 55% sát thương.','Đòn côn tung cả ba chú cụ cùng lúc.');
+    weapon('cash_cannon','Cash Cannon','Súng Phóng Tiền','physical','#ffcf3f',19,4.6,.72,450,'projectile attack area',
+        'Phóng một xấp năm tờ tiền xuyên qua kẻ địch. Mỗi loạt thứ ba gọi một thỏi vàng rơi trúng mục tiêu.',
+        'Phóng bảy tờ tiền.','Thỏi vàng rơi ở mỗi loạt thứ hai và làm choáng quái thường.','Tiền tự tìm địch. Mỗi lần rơi ba thỏi vàng.');
     weapon('sunstrike','Sunstrike','Thiên Quang Phán Quyết','fire','#ffdb76',66,13.5,3.35,610,'magic spell area explosion dot',
         'Cột sáng bám theo đầu địch trong 2 giây rồi nổ. Ưu tiên boss và Elite. Mục tiêu chính chịu gấp đôi sát thương.',
         'Bán kính nổ tăng lên 132.','Khóa 2 mục tiêu cùng lúc.','Ba cột sáng giáng cùng lúc.');

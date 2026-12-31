@@ -60,7 +60,7 @@
             w.zones.push({kind:'black_hole',x,y,radius:r*1.15,life:seconds,maxLife:seconds,tickTimer:.05,
                 pullForce:150,weaponId:id,weaponDamage:dmg*.12,color:'#b175ee',prof});
         };
-        engine.audio.playAttack(id==='hex_gatling'?'gun':id==='daybreak_pike'?'spear':id==='crescent_pair'||id==='raven_kunai'||id==='cursed_arsenal'?'shadow':def.damageType);
+        engine.audio.playAttack(id==='hex_gatling'?'gun':id==='cash_cannon'?'shadow':id==='daybreak_pike'?'spear':id==='crescent_pair'||id==='raven_kunai'||id==='cursed_arsenal'?'shadow':def.damageType);
         switch(id){
             case 'astral_censer':return E.SkyCombat.rain(engine,w,id,lv,prof,dmg,ox,oy);
             case 'sunstrike':return E.SkyCombat.sun(w,engine,slot,def,prof,dmg,ox,oy);
@@ -146,6 +146,25 @@
                     ball.shape='katon';ball.radius=15;ball.explodeRadius=112*scale;ball.trailColor='#ff7a2e';
                     ball.pierce=ball.maxPierce=0;
                     ball.status={type:'ignite',dps:dmg*.6,duration:3};
+                }
+                break;
+            }
+            case 'cash_cannon':{
+                const m=engine.mastery;
+                dmg*=m.cashBoost();
+                volley(lv>=4?7:5,.13,600,'cash',(q,i)=>{
+                    q.radius=9;q.pierce+=2;q.skillMult*=.62;q.homing=lv>=12;q.turnRate=5;
+                    q.curve=(i%2?1:-1)*14;q.acrossX=-Math.sin(theta);q.acrossY=Math.cos(theta);
+                });
+                if(isEcho||++m.volleys%(lv>=8?2:3))break;
+                const n=lv>=12?3:1,r=96*scale;
+                for(let i=0;i<n;i++){
+                    const a=i*tau/n+theta,x=target.x+(n>1?Math.cos(a)*58:0),y=target.y+(n>1?Math.sin(a)*58:0);
+                    if(!i)pull(x,y,r,.3);
+                    m.goldBar(engine,x,y,r,.42+i*.12,e=>{
+                        if(lv>=8&&!e.isBoss)e.stumbleTimer=Math.max(e.stumbleTimer||0,.7);
+                        w._dealWeaponHit(e,{weaponId:id,weaponDamage:dmg*1.7,skillMultiplier:def.skillMult,damageType:def.damageType,hitFromX:x,hitFromY:y},prof,player,engine);
+                    });
                 }
                 break;
             }
@@ -291,6 +310,21 @@
                 engine.mastery.amaterasu(engine,8,dmg*.26,'ultimate',r);
                 engine.mastery.spirit={left:5,tick:.35,angle:0,swing:0,damage:dmg*.85,r:235*scale};
                 p.addShield(s.maxHp*.25);
+                break;
+            }
+            case 'hon_heno':{
+                const m=engine.mastery,range=430*scale;
+                m.cash=100;p.addShield(s.maxHp*.3);
+                m.effect('cash',1,x,y,{r:260*scale,n:1});
+                const drop=(cx,cy,r,mult)=>m.goldBar(engine,cx,cy,r,.5,e=>
+                    engine.dealPlayerHit(e,{weaponId:'ultimate',weaponDamage:dmg*mult,skillMultiplier:1.25,damageType:'physical'}));
+                for(let i=0;i<15;i++)later(.05+i*.2,()=>{
+                    // Mỗi thỏi chọn địch lúc rơi; không có địch thì rơi quanh người
+                    const last=i===14,list=engine.grid.queryRadius(p.x,p.y,range,[]).filter(e=>!e.dead&&!e.untargetable);
+                    const t=last?list.sort((a,b)=>b.hp-a.hp)[0]:list[Math.floor(Math.random()*list.length)];
+                    const a=i*2.4,cx=t?t.x:p.x+Math.cos(a)*190*scale,cy=t?t.y:p.y+Math.sin(a)*190*scale,r=(last?250:112)*scale;
+                    drop(cx,cy,r,last?3.4:1.05);later(.5,()=>clear(cx,cy,r));
+                });
                 break;
             }
             case 'null_hunter':

@@ -96,7 +96,8 @@
         c.save();c.globalAlpha*=unit((t-.17)*1.7);c.scale(1,.44);disk(c,0,0,size*1.1,'#00000088');c.restore();
         c.rotate(angle); c.translate(0,-altitude);
         c.globalAlpha*=unit(t*6);
-        if(spear){
+        if(z.sky==='gold')E.ClassArt.gold(c,size*(z.radius>200?2.6:1.35),t,low);
+        else if(spear){
             c.rotate(Math.PI/2);c.scale(1.16,1.16);
             E.ClassArt.spear(c,'daybreak_pike',t,low,true);
         }

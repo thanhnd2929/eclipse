@@ -34,6 +34,8 @@
         '....................','......kddddd........','.....ddssssdd.......','....ddsssssssd......','....dsssdsdssd......','....dswwwwwwsd......','....dsnnnnnnsd......','....dshknnkhsd......','....dsnnnnnnsd......','.....dsnnnnsd.......','...ddssnnnnssdd.....','..dssssssssssssd....','..dsshhsssssssssd...','..dshwhhssssssssd...','..dssssssssshhssd...','..dsssssssshhwhsd...','..dsshhsssssssssd...','..dshhwhsssssssd....','..dddddddddddddd....','.....kkk..kkk.......'],
         null_hunter:[
         '......d..d..d.......','.....dsddsddsd......','....dssssssssdd.....','...dsssdssdsssd.....','...dssnssnnssnsd....','...dsnknnnnknsd.....','....dnannnnannd.....','.....nnnnnnnn.......','.....nnnnnnon.......','......nnnnnn..qq....','...ndddnnndddqqqq...','..nndssssssssqkqq...','..nn.dsddsddqqq.....','..nn.dsssssqqd......','..nn.dsddsqqsd......','..kk.wwwggwww.nn....','.....wjwwwwjw.......','.....wjw..wjw.......','.....wwj..jww.......','.....ddd..ddd.......'],
+        hon_heno:[
+        '....................','......kkkkkkkk......','......kssssssk......','......kssssssk......','......kggggggk......','....kkkkkkkkkkkk....','.....nnnnnnnnnn.....','.....kkkknnkkkk.....','.....kwkkkkkwkk.....','.....nnnnnnnnnn.....','......nnkkkknn......','...sssnnnnnnnnsss...','..ssdsgwwwwwwgsdss..','.sssssgwgwwgwgsssss.','.ssdsssgwggwgsssdss.','.nnssdssghhgssdssaa.','.nnsssssshhssssaaaa.','.hh.ssddssssddssaa..','....ssss....ssss....','...kkkkk....kkkkk...'],
         chronist:[
         '.......gggggg.......','.....gg......gg.....','....g..mchccm..g....','...g..chahcccm..g...','..g..mhccgccccm..g..',
         '..g..mcghhhgcmc..g..','..g..mghkkkhgmm..g..','...g.mckahakcm..g...','....gmmkkgkkmm.g....','..a..chcmmmchcg..a..',
@@ -53,6 +55,7 @@
         hex_gatling:'M4 24H14V14H4ZM14 15H34M14 19H36M14 23H34M20 13V25M29 13V25M7 24L5 33H10L12 24M7 14V10H13V14',
         raven_kunai:'M35 5L28 21L19 12ZM22 18L12 28M12 28A4 4 0 1 1 11 29M6 12Q11 7 16 12Q11 17 6 12M11 11V13',
         cursed_arsenal:'M6 34L31 9L34 6L33 12L10 34M6 28L13 35M34 34L24 24M16 16L9 9M9 9L5 5L13 6ZM30 34L34 30',
+        cash_cannon:'M4 12H30V28H4ZM8 16H26V24H8ZM17 17V23M14 20A3 3 0 1 0 20 20A3 3 0 1 0 14 20M10 32H36V16M33 6V10M31 8H35',
         cinder_mortar:'M6 25L15 34L30 19L21 10ZM19 8L33 22M7 33L10 30M26 7L29 4M33 14L36 11',
         storm_totem:'M8 33H32L26 28H14ZM20 5L9 17L20 28L31 17ZM22 10L16 18H23L19 24',
         ivory_fan:'M7 14L14 8L23 6L32 10L35 18L20 32ZM14 8L20 32L23 6M32 10L20 32L14 30',

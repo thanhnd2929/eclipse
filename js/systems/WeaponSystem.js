@@ -2496,7 +2496,7 @@
                 ctx.rotate(ang);
                 ctx.scale(size, size);
                 ctx.fillStyle = p.color;
-                if(p.shape==='spear'||p.shape==='seed'||p.shape==='clock'||p.shape==='bullet'||p.shape==='kunai'||p.shape==='crow'||p.shape==='katon'||(p.shape==='crescent'&&(p.weaponId==='crescent_pair'||p.weaponId==='ultimate'))){
+                if(p.shape==='cash'||p.shape==='coin'||p.shape==='spear'||p.shape==='seed'||p.shape==='clock'||p.shape==='bullet'||p.shape==='kunai'||p.shape==='crow'||p.shape==='katon'||(p.shape==='crescent'&&(p.weaponId==='crescent_pair'||p.weaponId==='ultimate'))){
                     Eclipse.ClassArt.projectile(ctx,p,this._lowArt);
                     ctx.restore();continue;
                 }

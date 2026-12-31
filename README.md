@@ -46,7 +46,7 @@ Trong phòng chờ, chủ phòng chọn **Đấu điểm** hoặc **Sinh tử** 
 - Mọi người bắt đầu ở cấp 4 và cùng lên một cấp mỗi 18 giây. Đang chọn thẻ thì được miễn thương; sau 8 giây game tự chọn thẻ đầu tiên.
 - Mở bảng tạm dừng hoặc bảng chỉ số thì vẫn bị đánh.
 - Bị hạ thì hồi sinh sau 4 giây. Hạ được người khác thì hồi 35% máu và nạp 25% chiêu cuối.
-- Sát thương được quy đổi riêng để 15 nhân vật ngang sức hơn. Hút máu và khiên bị giới hạn.
+- Sát thương được quy đổi riêng để 16 nhân vật ngang sức hơn. Hút máu và khiên bị giới hạn.
 - Trận đấu nhau không tính vào kỷ lục sinh tồn.
 
 ## Giảm tải cho máy
@@ -60,7 +60,7 @@ Vào **Cài đặt → Chất lượng đồ họa**. Mức **Siêu nhẹ** dàn
 3. Mỗi class mở được 12 vũ khí và 24 nội tại riêng. Bấm **Mở khóa** cho từng món muốn đưa vào bộ thẻ của class đó. Không tốn tiền và chỉ cần hoàn thành một lần. Các class khác có thể xem trước bộ sưu tập của mình.
 4. Món đầu được ghim tự động. Chọn **Ghim** để đổi hoặc **Bỏ ghim** để về cách quay thường. Thẻ ghim xuất hiện tại lần lên cấp đầu lượt sau khi chơi đúng class. Cần chọn thẻ đó nếu muốn trang bị. Vẫn có tối đa 5 vũ khí và 12 nội tại trong mỗi lượt.
 
-15 class dùng chung 12 kiểu tấn công và 24 nhóm hiệu ứng nội tại. Trận online cũng được tính nếu tự mình sống đủ 15 phút kể từ lúc vào trận. Mỗi bộ có tên, màu, hiệu ứng vũ khí và chỉ số cộng theo class. Ví dụ, vũ khí của Razor Dancer đặt ấn lên địch, còn với Thorn Seer cứ 5 lần trúng sẽ đẩy nhanh nhịp bắn của các trụ gai.
+16 class dùng chung 12 kiểu tấn công và 24 nhóm hiệu ứng nội tại. Trận online cũng được tính nếu tự mình sống đủ 15 phút kể từ lúc vào trận. Mỗi bộ có tên, màu, hiệu ứng vũ khí và chỉ số cộng theo class. Ví dụ, vũ khí của Razor Dancer đặt ấn lên địch, còn với Thorn Seer cứ 5 lần trúng sẽ đẩy nhanh nhịp bắn của các trụ gai.
 
 ## Vòng quay, thiên thạch và đạn nảy
 
@@ -85,6 +85,7 @@ Vào **Chọn nhân vật → Starfall · 9 mới**. Thanh dưới máu của nh
 | Hex Gunner | Giữ bắn liên tục để súng sáu nòng quay nhanh dần và tích nhiệt. Đủ 100 nhiệt sẽ vào Nòng Đỏ, bắn đạn nổ cháy trong 3,5 giây. Lướt để thả lựu đạn, nã shotgun và nạp 20 nhiệt. Q phóng 6 tên lửa rồi xả đạn sáu hướng trong 4 giây. |
 | Raven Shinobi | Cứ 5 phi tiêu trúng mở một câu ngọc. Đủ 3 sẽ gọi Amaterasu, lửa đen bám mục tiêu nhiều máu nhất và nhảy sang con khác khi mục tiêu chết. Lướt hóa 6 con quạ và làm choáng quái. Q làm choáng diện rộng, châm lửa đen 8 mục tiêu và gọi hộ thần trong 5 giây. |
 | Null Hunter | Áp sát để luân phiên katana, giáo xích và côn tam khúc. Mỗi đòn trúng tích một sát khí, tối đa 6. Lướt xuyên đàn quái để chém cả hàng, đầy sát khí thì hồi 60% thời gian lướt. Miễn nhiễm làm chậm. Q ám sát liên tục 4,5 giây rồi phóng giáo kết liễu. |
+| Hòn Heno | Bắn tiền trúng địch để làm đầy két, két đầy thì đánh đau hơn 60%. Lướt vào giữa đám đông để rải sạch tiền: nổ lớn, bắn xu và tạo khiên. Q gọi mưa thỏi vàng. |
 | Chronist | Lướt để đặt đồng hồ giữ tới 8 đạn địch. Sau 2,2 giây, đồng hồ phóng trả đạn kèm 3 mảnh thời gian. Mỗi 8 đòn trúng giảm nửa giây hồi lướt. |
 
 ## Kinh nghiệm và lưu trận
@@ -112,7 +113,7 @@ Giữ lịch sinh quái và mốc tối đa theo cài đặt đồ họa. Mức 
 
 ## Đóng gói và kiểm thử
 
-Mở `tests/test_runner.html` để chạy 50 bài kiểm thử trong trình duyệt. Nhấn F2 trong game nếu muốn thử vũ khí hoặc tạo quái ở một lượt riêng. Chạy `python build.py` từ thư mục mã nguồn để tạo lại bản HTML độc lập. Việc chơi game chỉ cần trình duyệt.
+Mở `tests/test_runner.html` để chạy 52 bài kiểm thử trong trình duyệt. Nhấn F2 trong game nếu muốn thử vũ khí hoặc tạo quái ở một lượt riêng. Chạy `python build.py` từ thư mục mã nguồn để tạo lại bản HTML độc lập. Việc chơi game chỉ cần trình duyệt.
 
 Có thêm bộ kiểm thử mô phỏng chạy bằng Node.js với Canvas phần mềm. Cài thư viện trong thư mục mã nguồn nếu muốn chạy các bài này.
 

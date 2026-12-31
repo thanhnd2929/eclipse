@@ -59,6 +59,9 @@
                 if(count%12===0)g.mastery.charges=Math.min(3,g.mastery.charges+1);break;
             case 'null_hunter':o.status={type:'bleeding',duration:2,dps:w*.18};
                 if(count%4===0)g.mastery.charges=Math.min(6,g.mastery.charges+1);break;
+            case 'hon_heno':
+                if(g.mastery.cash>=100)o.weaponDamage*=1.25;
+                g.mastery.earn(1.2);break;
             case 'chronist':o.status=chill;if(count%6===0)p.dashCooldownTimer=Math.max(0,p.dashCooldownTimer-.2);break;
         }
     }

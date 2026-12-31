@@ -32,6 +32,8 @@
             'Mưa Phi Tiêu|Đoản Đao Đêm|Ấn Hỏa Độn|Áo Choàng Quạ|Xích Ảo Ảnh|Phi Luân Lửa Đen|Bù Nhìn Quạ|Hào Hỏa Cầu|Huyết Nguyệt Giáng|Vòng Lông Vũ|Kiếm Phong Ấn|Trảm Hắc Viêm'],
         null_hunter:['Vô Chú','physical','Gây chảy máu. Cứ 4 lần trúng tích thêm một sát khí.','moveSpeedPct',.009,'+0,9% tốc chạy',
             'Phi Dao Săn|Đại Đao Đồ Long|Bùa Phá Trận|Thân Thép|Xích Vạn Dặm|Côn Tam Khúc|Giá Vũ Khí|Pháo Tay Đoản Nòng|Quyền Nứt Đất|Sát Khí|Giáo Nghịch Thiên|Nhát Cắt Hồn'],
+        hon_heno:['Kim Tiền','physical','Mỗi lần trúng bỏ thêm tiền vào két. Két đầy thì đánh mạnh hơn 25%.','luck',.02,'+2% may mắn',
+            'Nỏ Bắn Xu|Đao Dát Vàng|Ấn Kho Bạc|Khiên Két Sắt|Dây Chuyền Vàng|Đĩa Xu Bay|Máy ATM|Pháo Thỏi Vàng|Búa Đấu Giá|Vòng Xoáy Tiền Tệ|Lao Kim Cương|Kiếm Nghìn Tỷ'],
         chronist:['Thời Luân','void','Làm chậm và hoàn lại một phần hồi lướt mỗi 6 lần trúng.','cooldownReduction',.008,'+0,8% giảm hồi chiêu',
             'Nỏ Tích Tắc|Đao Lệch Giờ|Ấn Hồi Quy|Tấm Gương Cũ|Dây Cót|Bánh Răng Xưa|Tháp Đồng Hồ|Pháo Nghịch Thời|Con Lắc|Vòng Vô Tận|Kim Giây|Trảm Kỷ Nguyên']
     };
