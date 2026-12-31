@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),{createCanvas,Path2D}=require('@napi-rs/canvas'),assert=require('node:assert/strict');
 let seed=376123; Math.random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
 const root=path.resolve(__dirname,'../..');
-const markup=fs.readFileSync(root+'/index.html','utf-8');
+const markup=fs.readFileSync(root+'/index.html','utf-8').replace(/\?v=\d+(?=")/g,'');
 const elements={}, listeners={};
 function el(tag){
   if(tag==='canvas'){const c=createCanvas(1280,720);c.style={};return c;}

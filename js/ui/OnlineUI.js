@@ -208,8 +208,8 @@
             const pvp = s.mode !== 'coop', alone = pvp && s.roster.length < 2;
             document.querySelectorAll('.room-mode button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)); b.disabled = !s.isHost; });
             start.disabled = alone;
-            start.textContent = pvp ? (alone ? 'Cần ít nhất 2 người' : 'Bắt Đầu Đấu (' + s.roster.length + ' người)') : s.roster.length > 1 ? 'Bắt Đầu Trận (' + s.roster.length + ' người)' : 'Bắt Đầu Một Mình (đồng đội vào sau được)';
-            $('room-hint').textContent = s.isHost ? 'Gửi mã này cho đồng đội. Họ mở game, bấm Đấu Nhau hoặc Hợp Tác Online rồi nhập mã.' : 'Đang chờ chủ phòng bắt đầu…';
+            start.textContent = pvp ? (alone ? 'Chờ đối thủ vào (1/2)' : 'Bắt Đầu Đấu (' + s.roster.length + ' người)') : s.roster.length > 1 ? 'Bắt Đầu Trận (' + s.roster.length + ' người)' : 'Bắt Đầu Một Mình (đồng đội vào sau được)';
+            $('room-hint').textContent = alone && s.isHost ? 'Phòng mới có mình bạn. Gửi mã này cho đối thủ; khi họ vào phòng thì nút Bắt Đầu Đấu mới sáng lên.' : s.isHost ? 'Gửi mã này cho đồng đội. Họ mở game, bấm Đấu Nhau hoặc Hợp Tác Online rồi nhập mã.' : 'Chế độ do chủ phòng chọn. Đang chờ chủ phòng bắt đầu…';
         }
 
         _renderClasses() {

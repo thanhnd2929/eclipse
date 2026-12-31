@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ECLIPSE – THE ENDLESS NIGHT (v3.2)</title>
-    <link rel="stylesheet" href="styles/main.css" />
+    <link rel="stylesheet" href="styles/main.css?v=342" />
 </head>
 <body>
     <canvas id="game-canvas"></canvas>
@@ -418,67 +418,68 @@
     <aside id="debug-panel" class="hidden"></aside>
 
     <!-- Nạp script theo đúng thứ tự phụ thuộc (chạy trực tiếp file:// không CORS) -->
-    <script src="js/config.js"></script>
-    <script src="js/core/EventBus.js"></script>
-    <script src="js/core/SpatialHashGrid.js"></script>
-    <script src="js/core/ObjectPool.js"></script>
-    <script src="js/core/AudioManager.js"></script>
-    <script src="js/core/SaveManager.js"></script>
-    <script src="js/core/SpriteCache.js"></script>
+    <!-- Đổi số v ở mọi dòng mỗi lần cập nhật để trình duyệt không trộn file cũ với file mới -->
+    <script src="js/config.js?v=342"></script>
+    <script src="js/core/EventBus.js?v=342"></script>
+    <script src="js/core/SpatialHashGrid.js?v=342"></script>
+    <script src="js/core/ObjectPool.js?v=342"></script>
+    <script src="js/core/AudioManager.js?v=342"></script>
+    <script src="js/core/SaveManager.js?v=342"></script>
+    <script src="js/core/SpriteCache.js?v=342"></script>
 
-    <script src="js/data/classes.js"></script>
-    <script src="js/data/supports.js"></script>
-    <script src="js/data/weapons.js"></script>
-    <script src="js/data/starfall.js"></script>
-    <script src="js/data/buffs.js"></script>
-    <script src="js/data/legacies.js"></script>
-    <script src="js/data/synergies.js"></script>
-    <script src="js/data/maps.js"></script>
-    <script src="js/data/arenaEffects.js"></script>
-    <script src="js/data/enemies.js"></script>
-    <script src="js/data/mutations.js"></script>
+    <script src="js/data/classes.js?v=342"></script>
+    <script src="js/data/supports.js?v=342"></script>
+    <script src="js/data/weapons.js?v=342"></script>
+    <script src="js/data/starfall.js?v=342"></script>
+    <script src="js/data/buffs.js?v=342"></script>
+    <script src="js/data/legacies.js?v=342"></script>
+    <script src="js/data/synergies.js?v=342"></script>
+    <script src="js/data/maps.js?v=342"></script>
+    <script src="js/data/arenaEffects.js?v=342"></script>
+    <script src="js/data/enemies.js?v=342"></script>
+    <script src="js/data/mutations.js?v=342"></script>
 
-    <script src="js/systems/ModifierSystem.js"></script>
-    <script src="js/systems/DamageCalculator.js"></script>
-    <script src="js/systems/StatusEffectSystem.js"></script>
-    <script src="js/systems/ExperienceSystem.js"></script>
-    <script src="js/systems/CardRollSystem.js"></script>
-    <script src="js/systems/SupportSystem.js"></script>
-    <script src="js/systems/SynergySystem.js"></script>
-    <script src="js/systems/MutationSystem.js"></script>
-    <script src="js/systems/MapSystem.js"></script>
-    <script src="js/systems/ArenaEffectSystem.js"></script>
-    <script src="js/systems/EnemyTierSystem.js"></script>
-    <script src="js/systems/NotificationSystem.js"></script>
-    <script src="js/systems/StatisticsManager.js"></script>
-    <script src="js/core/HeroArt.js"></script>
-    <script src="js/core/SpellArt.js"></script>
-    <script src="js/core/NightSky.js"></script>
-    <script src="js/systems/ParticleSystem.js"></script>
-    <script src="js/core/ClassArt.js"></script>
-    <script src="js/systems/ClassMechanics.js"></script>
-    <script src="js/systems/SkyCombat.js"></script>
-    <script src="js/systems/StarfallCombat.js"></script>
-    <script src="js/systems/LegacyCombat.js"></script>
-    <script src="js/systems/WeaponSystem.js"></script>
-    <script src="js/systems/BuffSystem.js"></script>
-    <script src="js/systems/SpawnManager.js"></script>
+    <script src="js/systems/ModifierSystem.js?v=342"></script>
+    <script src="js/systems/DamageCalculator.js?v=342"></script>
+    <script src="js/systems/StatusEffectSystem.js?v=342"></script>
+    <script src="js/systems/ExperienceSystem.js?v=342"></script>
+    <script src="js/systems/CardRollSystem.js?v=342"></script>
+    <script src="js/systems/SupportSystem.js?v=342"></script>
+    <script src="js/systems/SynergySystem.js?v=342"></script>
+    <script src="js/systems/MutationSystem.js?v=342"></script>
+    <script src="js/systems/MapSystem.js?v=342"></script>
+    <script src="js/systems/ArenaEffectSystem.js?v=342"></script>
+    <script src="js/systems/EnemyTierSystem.js?v=342"></script>
+    <script src="js/systems/NotificationSystem.js?v=342"></script>
+    <script src="js/systems/StatisticsManager.js?v=342"></script>
+    <script src="js/core/HeroArt.js?v=342"></script>
+    <script src="js/core/SpellArt.js?v=342"></script>
+    <script src="js/core/NightSky.js?v=342"></script>
+    <script src="js/systems/ParticleSystem.js?v=342"></script>
+    <script src="js/core/ClassArt.js?v=342"></script>
+    <script src="js/systems/ClassMechanics.js?v=342"></script>
+    <script src="js/systems/SkyCombat.js?v=342"></script>
+    <script src="js/systems/StarfallCombat.js?v=342"></script>
+    <script src="js/systems/LegacyCombat.js?v=342"></script>
+    <script src="js/systems/WeaponSystem.js?v=342"></script>
+    <script src="js/systems/BuffSystem.js?v=342"></script>
+    <script src="js/systems/SpawnManager.js?v=342"></script>
 
-    <script src="js/entities/Player.js"></script>
-    <script src="js/entities/Enemy.js"></script>
-    <script src="js/entities/Boss.js"></script>
+    <script src="js/entities/Player.js?v=342"></script>
+    <script src="js/entities/Enemy.js?v=342"></script>
+    <script src="js/entities/Boss.js?v=342"></script>
 
-    <script src="js/net/vendor/peerjs.min.js"></script>
-    <script src="js/net/Transport.js"></script>
-    <script src="js/net/RemotePlayer.js"></script>
-    <script src="js/net/NetSession.js"></script>
-    <script src="js/net/Duel.js"></script>
+    <script src="js/net/vendor/peerjs.min.js?v=342"></script>
+    <script src="js/net/Transport.js?v=342"></script>
+    <script src="js/net/RemotePlayer.js?v=342"></script>
+    <script src="js/net/NetSession.js?v=342"></script>
+    <script src="js/net/Duel.js?v=342"></script>
 
-    <script src="js/ui/DebugPanel.js"></script>
-    <script src="js/ui/Hall.js"></script>
-    <script src="js/ui/UIManager.js"></script>
-    <script src="js/ui/OnlineUI.js"></script>
-    <script src="js/engine/GameEngine.js"></script>
-    <script src="js/main.js"></script>
+    <script src="js/ui/DebugPanel.js?v=342"></script>
+    <script src="js/ui/Hall.js?v=342"></script>
+    <script src="js/ui/UIManager.js?v=342"></script>
+    <script src="js/ui/OnlineUI.js?v=342"></script>
+    <script src="js/engine/GameEngine.js?v=342"></script>
+    <script src="js/main.js?v=342"></script>
 </body>
 </html>

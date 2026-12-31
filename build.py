@@ -4,6 +4,7 @@ from html.parser import HTMLParser
 p=Path(__file__).resolve().parent
 s=(p/'index.html').read_text(encoding='utf-8')
 css=(p/'styles/main.css').read_text(encoding='utf-8')
+s=re.sub(r'\?v=\d+(?=")','',s)
 s=s.replace('<link rel="stylesheet" href="styles/main.css" />','<style>\n'+css+'\n</style>')
 srcs=[]
 def script(m):
