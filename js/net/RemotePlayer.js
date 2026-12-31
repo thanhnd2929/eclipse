@@ -133,7 +133,7 @@
             if (!this.seen) return;
             if (layer === 'body') { this._drawBody(ctx); return; }
             if (this.artOff || this.dead) return;
-            const g = this.g, ws = this.weapons, low = g.particles.reducedEffects, soft = op * 0.62;
+            const g = this.g, ws = this.weapons, low = g.particles.reducedEffects, soft = op * (g.net && g.net.duel ? 1 : 0.62); // Đấu nhau: chiêu đối thủ phải thấy rõ
             ws._lowArt = low;
             try {
                 if (layer === 'low') {
@@ -154,6 +154,7 @@
         }
 
         _drawBody(ctx) {
+            if (this.dead && this.g.net && this.g.net.duel) return;
             const g = this.g, x = this.x, y = this.y, r = this.radius;
             const spr = g.sprites.get('class_' + this.classId), size = 46;
             ctx.save();
@@ -165,7 +166,7 @@
                 ctx.strokeStyle = this.color; ctx.lineWidth = 2.2; ctx.globalAlpha = 0.85;
                 ctx.beginPath(); ctx.arc(x, y, r + 6, 0, TAU); ctx.stroke();
                 if (this.shield > 0) { ctx.strokeStyle = '#5CD6FF'; ctx.beginPath(); ctx.arc(x, y, r + 10, 0, TAU); ctx.stroke(); }
-                ctx.globalAlpha = this.busy ? 0.55 : 1;
+                ctx.globalAlpha = this.busy || (this.invuln && this.g.net && this.g.net.duel) ? 0.55 : 1;
                 if (spr && !this.mastery.chains.length) ctx.drawImage(spr, x - size / 2, y - size / 2, size, size);
                 ctx.globalAlpha = 1;
                 ctx.fillStyle = 'rgba(11,13,20,0.9)'; ctx.fillRect(x - 20, y + 25, 40, 5);

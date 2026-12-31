@@ -99,6 +99,7 @@
             this.settings = this.save.getSettings();
             this.ui.setAutoIndicator(!!this.settings.autoUltimate);
             this.audio.setEnabled(this.settings.soundEnabled);
+            this._handleResize();
             this.particles.reducedEffects = !!this._lite || !!this.settings.reducedEffects || this.settings.graphicsQuality === 'low';
             this.particles.dimFlash = !!this.settings.reducedFlash;
             this.particles.showDamageNumbers = !!this.settings.showDamageNumbers;
@@ -109,8 +110,9 @@
 
         adjustDetail(pressure){
             // Hysteresis prevents oscillation. Only adjust drawing, never the spawn or combat clocks.
-            const lite=this.fps<44 || pressure>=395 || (this._lite && (this.fps<54||pressure>=290));
-            const slow=this.fps<32||(this._slow && this.fps<49);
+            const fps=this.perfFps??this.fps, save=this.settings.frameMode==='save'||this.settings.graphicsQuality==='low';
+            const lite=save || fps<44 || pressure>=395 || (this._lite && (fps<54||pressure>=290));
+            const slow=fps<32||(this._slow && fps<49);
             if(this._lite!==lite||this._slow!==slow){
                 this._lite=lite;this._slow=slow;
                 this._handleResize();
@@ -153,6 +155,8 @@
             window.addEventListener('resize', () => this._handleResize());
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden && this.state === 'PLAYING' && !this.net) this.pauseGame();
+                const sound = this.audio.ctx;
+                if (sound && !this.net) (document.hidden ? sound.suspend() : sound.resume()).catch(() => {});
             });
 
             window.addEventListener('keydown', (e) => {
@@ -242,8 +246,10 @@
 
         _handleResize() {
             this._redraw=true;
-            const dpr = Math.min(window.devicePixelRatio || 1, this._lite ?
-                Math.max(.72,Math.min(this._slow?.82:1, Math.sqrt(1800000/(innerWidth*innerHeight)))) : 2);
+            const low = this.settings.graphicsQuality === 'low';
+            const dpr = Math.min(window.devicePixelRatio || 1, low && this.player ? 0.8 : this._lite ?
+                Math.max(.72,Math.min(this._slow?.82:1, Math.sqrt(1800000/(innerWidth*innerHeight)))) :
+                !this.player ? 1 : ({medium:1,high:1.5,ultra:2}[this.settings.graphicsQuality] || 1));
             this.viewWidth = window.innerWidth;
             this.viewHeight = window.innerHeight;
             this.canvas.width = Math.floor(this.viewWidth * dpr);
@@ -352,6 +358,12 @@
             this._recordOnlineRun(() => this.triggerGameOver());
         }
 
+        /** Trận đấu nhau không ghi kỷ lục sinh tồn; kết quả hiện ngay ở phòng chờ */
+        finishDuel(ranking) {
+            this.ui.toggleCharacterSheet(false);
+            this.online.showResult(ranking);
+        }
+
         _recordOnlineRun(record) {
             const solo = this.save.getActiveRun();
             record();
@@ -424,7 +436,7 @@
                 this.enemyHazards.push(...(snap.hazards || []).map(h => ({...h})));
                 this.enemyProjectiles.push(...(snap.hostileProjectiles || []).map(p=>({...p})));
             }
-            const initCount = this.net?.isClient ? 0 : isContinue ? 18 : 22;
+            const initCount = this.net?.isClient || this.net?.duel ? 0 : isContinue ? 18 : 22;
             for (let i = 0; i < initCount; i++) {
                 const pos = this.spawnManager._getOffscreenPosition(this.player, this.viewWidth, this.viewHeight, 45);
                 const typeId = this.spawnManager._pickEnemyType(this.survivalTime);
@@ -807,7 +819,7 @@
                 if (Math.floor(this.player.rage) !== prevRage) this.player.recalculateStats();
             }
 
-            if (enemy.isBoss || enemy.isElite) {
+            if (!enemy.mate && (enemy.isBoss || enemy.isElite)) {
                 const gain = enemy.isBoss ? Eclipse.GAME_CONFIG.ULTIMATE.PER_BOSS_HIT : Eclipse.GAME_CONFIG.ULTIMATE.PER_ELITE_HIT;
                 if (this.player.addUltimateCharge(gain) && !this.settings.autoUltimate) {
                     this.audio.playUltimateReady();
@@ -816,7 +828,7 @@
             }
 
             const dmgCol = Eclipse.DAMAGE_TYPE_COLORS[result.damageType] || '#ECEFF7';
-            this.particles.spawnDamageNumber(enemy.x, enemy.y - enemy.radius, result.damage, result.isCrit, dmgCol);
+            if (!enemy.mate) this.particles.spawnDamageNumber(enemy.x, enemy.y - enemy.radius, result.damage, result.isCrit, dmgCol);
             if (result.isCrit) {
                 this.audio.playCrit();
                 // Contact flash carries crit feedback without freezing the simulation on rapid hits.
@@ -857,6 +869,7 @@
         _handleEnemyDeath(enemy, triggerChain, killerWeaponId, isExecBlast) {
             if (enemy.dead) return;
             const net = this.net;
+            if (enemy.mate) { net.duel.collect(enemy); return; } // Đối thủ chỉ gục khi máy của họ xác nhận
             if (net?.isClient && net.replaying !== enemy) { net.markDying(enemy, killerWeaponId, !!isExecBlast); return; }
             if (!enemy.isBoss && !enemy.hasResurrected && enemy.traits && enemy.traits.has('resurrection') && Math.random() < 0.15) {
                 enemy.hasResurrected = true;
@@ -936,7 +949,7 @@
             if (this.state !== 'PLAYING' || (this.net && !this.net.canAct)) return;
             // Không bao giờ mở 2 cửa sổ nâng cấp chồng lên nhau!
             // Each hero reward precedes its milestone, even when one kill grants several levels.
-            if (!this.net?.isClient && this.expSystem.level - this.expSystem.pendingLevelUps >= this.tierSystem.nextEdictLevel) {
+            if (!this.net?.isClient && !this.net?.duel && this.expSystem.level - this.expSystem.pendingLevelUps >= this.tierSystem.nextEdictLevel) {
                 if (this.net) { // Thế giới chung không dừng lại: rút buff ngay, không mở vòng quay
                     this.tierSystem.roll();
                     this._announceEdict(this.tierSystem.resolveRoll(this.enemies));
@@ -1202,10 +1215,32 @@
         startLoop() {
             this._lastTime = performance.now();
             const tick = (now) => {
-                this._tick(now);
+                if (this._dueFrame(now)) this._tick(now);
                 requestAnimationFrame(tick);
             };
             requestAnimationFrame(tick);
+        }
+
+        /**
+         * Chỉ xử lý mỗi khung thứ N của màn hình để nhịp luôn đều (100 Hz: N=2 -> 50 FPS, 120 Hz: N=2 -> 60 FPS).
+         * smooth = theo màn hình, balanced = khoảng 60, save = khoảng 30. Menu khoảng 30, hoặc 15 khi tiết kiệm.
+         */
+        _dueFrame(now) {
+            const gap = now - (this._rafAt || now); this._rafAt = now;
+            this._rafN = (this._rafN || 0) + 1; this._rafMs = (this._rafMs || 0) + Math.min(250, gap);
+            if (this._rafMs >= 500) {
+                this._hz = Math.max(this._rafN * 1000 / this._rafMs, (this._hz || 60) * 0.97);
+                this._rafN = this._rafMs = 0;
+            }
+            const mode = this.settings.frameMode || 'balanced', menu = !this.player;
+            const goal = menu && mode === 'save' ? 15 : menu || mode === 'save' ? 30 : mode === 'smooth' ? 1000 : 60, hz = this._hz || 60;
+            const every = Math.max(1, Math.floor(hz / goal + 0.4));
+            this.targetFps = hz / every;
+            if (menu !== this._menuRes) { this._menuRes = menu; this._handleResize(); }
+            this._skip = (this._skip || 0) + 1;
+            if (this._skip < every) return false;
+            this._skip = 0;
+            return true;
         }
 
         /** hidden = tab đang ẩn: chỉ mô phỏng (trận online), không vẽ và không đo FPS */
@@ -1222,11 +1257,12 @@
                     this.fps = Math.round(this._fpsFrames / this._fpsAccum);
                     this._fpsAccum = 0;
                     this._fpsFrames = 0;
+                    this.perfFps = Math.min(60, this.fps * 60 / (this.targetFps || 60)); // 60 = đạt đúng nhịp mong muốn
                     if(this.state==='PLAYING'){
                         const pressure=this.enemies.length+this.weaponSystem.projectilePool.active.length+this.weaponSystem.zones.length*3;
                         this.adjustDetail(pressure);
                     }
-                    this.particles.setQualityFromFps(this.fps, this.settings);
+                    this.particles.setQualityFromFps(this.perfFps, this.settings);
                     const fpsBadge = document.getElementById('hud-fps-badge');
                     if (fpsBadge && this.settings.showFps) {
                         fpsBadge.textContent = `${this.fps} FPS • ${this.enemies.length} Quái`;
@@ -1293,9 +1329,10 @@
                 this.camY = this._followCamera(this.camY, home?home.y:fromY, home?home.y:this.player.y, dt);
 
                 // Map Mechanics, Arena Effect, Enemy Tier & Support Schedule
-                if (acting) this.mapSystem.update(dt, this.player, this);
-                if (acting) this.arenaEffectSystem.update(dt, this.survivalTime, this.player, this);
-                this.tierSystem.update(dt, this.survivalTime, this);
+                const arena = acting && !net?.duel; // Đấu nhau: sân phẳng, không có cơ chế bản đồ
+                if (arena) this.mapSystem.update(dt, this.player, this);
+                if (arena) this.arenaEffectSystem.update(dt, this.survivalTime, this.player, this);
+                if (!net?.duel) this.tierSystem.update(dt, this.survivalTime, this);
                 this.supportSystem.updateSchedule(this.survivalTime);
 
                 // Weapons & Combat
@@ -1394,7 +1431,7 @@
 
             // LAYER 1: Infinite Biome Floor & Map Mechanics
             this._renderInfiniteFloor(ctx, w, h);
-            this.mapSystem.renderFloorPropsAndMechanics(ctx, this.camX, this.camY, w, h, this.survivalTime);
+            if (!this.net?.duel) this.mapSystem.renderFloorPropsAndMechanics(ctx, this.camX, this.camY, w, h, this.survivalTime);
 
             // LAYER 2: Arena Effect (opacity configurable)
             this.arenaEffectSystem.render(ctx, arenaOp);
@@ -1553,7 +1590,7 @@
 
             for (let i = 0; i < this.enemies.length; i++) {
                 const e = this.enemies[i];
-                if (e.dead || e._dying || e.x < minX || e.x > maxX || e.y < minY || e.y > maxY) continue;
+                if (e.dead || e._dying || e.mate || e.x < minX || e.x > maxX || e.y < minY || e.y > maxY) continue;
 
                 const useStamp=!e.isBoss&&!e.isElite&&e.behavior!=='shield_bearer'&&e.explodeFuse<=0&&!e.untargetable;
                 if(!useStamp)ctx.save();

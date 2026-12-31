@@ -25,7 +25,7 @@
             <div class="menu-buttons">
                 <button id="btn-continue-run" class="btn-fantasy btn-continue hidden">Tiếp Tục Lượt Đang Chơi</button>
                 <button id="btn-start-quick" class="btn-fantasy btn-primary">Bắt Đầu Lượt Mới (Roll Map)</button>
-                <button id="btn-open-online" class="btn-fantasy btn-online">Chơi Online Cùng Đồng Đội</button>
+                <button id="btn-open-online" class="btn-fantasy btn-online">Chơi Online · Hợp Tác / Đấu Nhau</button>
                 <button id="btn-open-classes" class="btn-fantasy">Chọn Nhân Vật · 15 Class</button>
                 <button id="btn-hall" class="btn-fantasy">Nhân vật đã hoàn thành <span id="hall-count">0 / 15</span></button>
                 <button id="btn-open-encyclopedia" class="btn-fantasy">Bách Khoa • Support • Synergy • Map</button>
@@ -69,6 +69,11 @@
                         <button id="btn-room-copy" class="btn-fantasy">Chép Mã</button>
                         <button id="btn-room-start" class="btn-fantasy btn-primary">Bắt Đầu Trận</button>
                     </div>
+                    <div class="room-mode" role="group" aria-label="Chế độ chơi">
+                        <button type="button" data-mode="coop" aria-pressed="true"><b>Hợp tác</b><span>Cùng nhau đánh quái và Boss</span></button>
+                        <button type="button" data-mode="pvp" aria-pressed="false"><b>Đấu nhau</b><span>10 mạng thắng · 6 phút · không có quái</span></button>
+                    </div>
+                    <div id="duel-result" class="duel-result hidden"></div>
                     <div id="room-hint" class="muted"></div>
                     <div id="room-players" class="room-players"></div>
                 </div>
@@ -178,7 +183,8 @@
             <div class="panel-body">
                 <div class="settings-grid">
                     <label class="setting-item"><span>Âm thanh SFX (Web Audio)</span><input type="checkbox" id="menu-sound" checked /></label>
-                    <label class="setting-item"><span>Chất lượng đồ họa</span><select id="menu-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="ultra">Ultra</option></select></label>
+                    <label class="setting-item"><span>Chất lượng đồ họa</span><select id="menu-quality"><option value="low">Siêu nhẹ</option><option value="medium" selected>Nhẹ (khuyên dùng)</option><option value="high">Nét</option><option value="ultra">Nét nhất (tốn máy)</option></select></label>
+                    <label class="setting-item"><span>Khung hình &amp; tài nguyên</span><select id="menu-frames"><option value="smooth">Mượt nhất (theo màn hình)</option><option value="balanced" selected>Cân bằng (~60 FPS)</option><option value="save">Tiết kiệm nhất (~30 FPS)</option></select></label>
                     <label class="setting-item"><span>Mật độ hạt (<b id="menu-part-dens-v">100%</b>)</span><input type="range" id="menu-part-dens" min="25" max="140" value="100" /></label>
                     <label class="setting-item"><span>Độ mờ kỹ năng Player (<b id="menu-skill-op-v">85%</b>)</span><input type="range" id="menu-skill-op" min="25" max="100" value="85" /></label>
                     <label class="setting-item"><span>Độ mờ Arena Effect (<b id="menu-arena-op-v">75%</b>)</span><input type="range" id="menu-arena-op" min="20" max="100" value="75" /></label>
@@ -349,7 +355,8 @@
                     <label class="setting-item"><span>Tự dùng chiêu cuối khi có mục tiêu (U)</span><input type="checkbox" id="ig-auto-ult" /></label>
                     <div class="settings-grid">
                         <label class="setting-item"><span>Âm thanh SFX</span><input type="checkbox" id="ig-sound" checked /></label>
-                        <label class="setting-item"><span>Chất lượng đồ họa</span><select id="ig-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="ultra">Ultra</option></select></label>
+                        <label class="setting-item"><span>Chất lượng đồ họa</span><select id="ig-quality"><option value="low">Siêu nhẹ</option><option value="medium" selected>Nhẹ (khuyên dùng)</option><option value="high">Nét</option><option value="ultra">Nét nhất (tốn máy)</option></select></label>
+                        <label class="setting-item"><span>Khung hình &amp; tài nguyên</span><select id="ig-frames"><option value="smooth">Mượt nhất (theo màn hình)</option><option value="balanced" selected>Cân bằng (~60 FPS)</option><option value="save">Tiết kiệm nhất (~30 FPS)</option></select></label>
                         <label class="setting-item"><span>Mật độ hạt (<b id="ig-part-dens-v">100%</b>)</span><input type="range" id="ig-part-dens" min="25" max="140" value="100" /></label>
                         <label class="setting-item"><span>Độ mờ kỹ năng Player (<b id="ig-skill-op-v">85%</b>)</span><input type="range" id="ig-skill-op" min="25" max="100" value="85" /></label>
                         <label class="setting-item"><span>Độ mờ Arena Effect (<b id="ig-arena-op-v">75%</b>)</span><input type="range" id="ig-arena-op" min="20" max="100" value="75" /></label>
@@ -463,6 +470,7 @@
     <script src="js/net/Transport.js"></script>
     <script src="js/net/RemotePlayer.js"></script>
     <script src="js/net/NetSession.js"></script>
+    <script src="js/net/Duel.js"></script>
 
     <script src="js/ui/DebugPanel.js"></script>
     <script src="js/ui/Hall.js"></script>

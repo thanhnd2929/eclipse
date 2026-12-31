@@ -20,7 +20,7 @@ Auto Q mặc định tắt. Khi bật, chiêu sẽ tự kích hoạt lúc đầy
 
 ## Chơi online 2–6 người
 
-1. Một người bấm **Chơi Online Cùng Đồng Đội → Tạo Phòng Mới** rồi gửi mã 6 số cho cả nhóm.
+1. Một người bấm **Chơi Online · Hợp Tác / Đấu Nhau → Tạo Phòng Mới** rồi gửi mã 6 số cho cả nhóm.
 2. Những người khác mở game trên máy của mình, bấm **Chơi Online**, nhập mã và chọn nhân vật.
 3. Chủ phòng bấm **Bắt Đầu Trận**. Người vào muộn vẫn tham gia được và nhận cấp gần bằng cả đội.
 
@@ -33,6 +33,21 @@ Auto Q mặc định tắt. Khi bật, chiêu sẽ tự kích hoạt lúc đầy
 - Các máy tìm nhau qua máy chủ công cộng miễn phí của PeerJS rồi truyền dữ liệu trực tiếp. Một số mạng công ty, trường học hoặc 4G có thể chặn kết nối này.
 
 Để cả nhóm chơi bằng một đường link, đưa thư mục game lên dịch vụ lưu trữ web tĩnh bất kỳ. Tệp `index.html` phải nằm ở thư mục gốc. Không cần máy chủ riêng.
+
+### Đấu nhau
+
+Trong phòng chờ, chủ phòng chọn **Đấu nhau** rồi bấm **Bắt Đầu Đấu**. Cần ít nhất 2 người.
+
+- Mỗi người tự đánh cho mình, không có quái hay Boss. Ai hạ đủ 10 mạng trước thì thắng. Hết 6 phút thì người nhiều mạng nhất thắng.
+- Mọi người bắt đầu ở cấp 4 và cùng lên một cấp mỗi 18 giây. Đang chọn thẻ thì được miễn thương; sau 8 giây game tự chọn thẻ đầu tiên.
+- Mở bảng tạm dừng hoặc bảng chỉ số thì vẫn bị đánh.
+- Bị hạ thì hồi sinh sau 4 giây. Hạ được người khác thì hồi 35% máu và nạp 25% chiêu cuối.
+- Sát thương được quy đổi riêng để 15 nhân vật ngang sức hơn. Hút máu và khiên bị giới hạn.
+- Trận đấu nhau không tính vào kỷ lục sinh tồn.
+
+## Giảm tải cho máy
+
+Vào **Cài đặt → Chất lượng đồ họa**. Mức **Siêu nhẹ** dành cho máy yếu hoặc laptop chạy pin: khoảng 30 FPS, ít hiệu ứng và tối đa 240 quái. Mức mặc định là **Nhẹ**. Mục **Khung hình & tài nguyên** chỉnh riêng tốc độ khung hình.
 
 ## Nhân vật đã hoàn thành
 
@@ -87,13 +102,13 @@ Giữ lịch sinh quái và mốc tối đa theo cài đặt đồ họa. Mức 
 - `js/core/ClassArt.js` và `js/core/SpellArt.js` vẽ các kỹ năng và hiệu ứng.
 - `js/systems/StarfallCombat.js` và `js/systems/WeaponSystem.js` điều khiển vũ khí, đạn và va chạm.
 - `js/engine/GameEngine.js` xử lý vòng lặp, lưu trận và Auto Q.
-- `js/net/` xử lý phòng online, đồng bộ trận đấu và vẽ đồng đội. `js/ui/OnlineUI.js` là màn hình phòng chờ.
+- `js/net/` xử lý phòng online, đồng bộ trận đấu và vẽ đồng đội. `js/net/Duel.js` là chế độ đấu nhau và bảng cân bằng sát thương. `js/ui/OnlineUI.js` là màn hình phòng chờ.
 - `js/systems/SkyCombat.js` xử lý chọn mục tiêu, thời gian rơi, mảnh vỡ và Sunstrike.
 - `js/data/legacies.js` khai báo bộ sưu tập. `js/systems/LegacyCombat.js` xử lý chiến đấu và `js/ui/Hall.js` quản lý giao diện mở khóa.
 
 ## Đóng gói và kiểm thử
 
-Mở `tests/test_runner.html` để chạy 46 bài kiểm thử trong trình duyệt. Nhấn F2 trong game nếu muốn thử vũ khí hoặc tạo quái ở một lượt riêng. Chạy `python build.py` từ thư mục mã nguồn để tạo lại bản HTML độc lập. Việc chơi game chỉ cần trình duyệt.
+Mở `tests/test_runner.html` để chạy 49 bài kiểm thử trong trình duyệt. Nhấn F2 trong game nếu muốn thử vũ khí hoặc tạo quái ở một lượt riêng. Chạy `python build.py` từ thư mục mã nguồn để tạo lại bản HTML độc lập. Việc chơi game chỉ cần trình duyệt.
 
 Có thêm bộ kiểm thử mô phỏng chạy bằng Node.js với Canvas phần mềm. Cài thư viện trong thư mục mã nguồn nếu muốn chạy các bài này.
 

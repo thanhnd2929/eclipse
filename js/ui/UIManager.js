@@ -21,6 +21,26 @@
         return v.toLocaleString('vi-VN');
     }
 
+    /** Ô HUD chỉ ghi vào trang khi giá trị thật sự đổi; tránh dàn trang lại 14 lần mỗi giây */
+    const cells = new Map();
+    class HudCell {
+        constructor(el) {
+            this.el = el; this.classList = el.classList; this.seen = {}; this.style = {};
+            for (const k of ['textContent', 'innerHTML', 'title']) Object.defineProperty(this, k, { set: (v) => this.put(el, k, v) });
+            for (const k of ['width', 'color', 'background', 'borderColor', 'transform']) Object.defineProperty(this.style, k, { set: (v) => this.put(el.style, k, v) });
+        }
+        put(target, key, value) {
+            if (key === 'width') value = Math.round(parseFloat(value) * 2) / 2 + '%';
+            if (this.seen[key] === value) return;
+            this.seen[key] = value; target[key] = value;
+        }
+    }
+    const cell = (id) => {
+        let c = cells.get(id);
+        if (!c) { const el = document.getElementById(id); if (!el) return null; cells.set(id, c = new HudCell(el)); }
+        return c;
+    };
+
     class UIManager {
         constructor(saveManager, spriteCache) {
             this.save = saveManager;
@@ -174,11 +194,15 @@
                 el.checked = !!s[key];
                 el.onchange = () => { this.save.updateSetting(key, el.checked); this.engine.applySettings(); };
             };
-            const bindSel = (id, key) => {
+            const bindSel = (id, key, fallback) => {
                 const el = document.getElementById(id);
                 if (!el) return;
-                el.value = s[key] || 'high';
-                el.onchange = () => { this.save.updateSetting(key, el.value); this.engine.applySettings(); };
+                el.value = s[key] || fallback || 'high';
+                el.onchange = () => {
+                    this.save.updateSetting(key, el.value);
+                    this.engine.applySettings();
+                    if (key === 'graphicsQuality') this._wireVisualSettingsControls(prefix); // Mức đồ họa kéo theo khung hình và mật độ hạt
+                };
             };
             const bindRng = (id, valId, key, pct) => {
                 const el = document.getElementById(id);
@@ -196,6 +220,7 @@
             bindChk(prefix + '-sound', 'soundEnabled');
             bindChk(prefix + '-auto-ult','autoUltimate');
             bindSel(prefix + '-quality', 'graphicsQuality');
+            bindSel(prefix + '-frames', 'frameMode', 'balanced');
             bindRng(prefix + '-part-dens', prefix + '-part-dens-v', 'particleDensity', true);
             bindRng(prefix + '-skill-op', prefix + '-skill-op-v', 'playerSkillOpacity', true);
             bindRng(prefix + '-arena-op', prefix + '-arena-op-v', 'arenaEffectOpacity', true);
@@ -533,20 +558,20 @@
                 avatar.src = this.sprites.getDataUrl('class_' + p.classId);
                 avatar.dataset.cls = p.classId;
             }
-            document.getElementById('hud-class-name').textContent = p.classData.name + (engine.debugUsed ? ' [DEBUG]' : '');
-            document.getElementById('hud-level').textContent = 'LV ' + engine.expSystem.level;
+            cell('hud-class-name').textContent = p.classData.name + (engine.debugUsed ? ' [DEBUG]' : '');
+            cell('hud-level').textContent = 'LV ' + engine.expSystem.level;
 
             const hpPct = Math.max(0, Math.min(100, (p.hp / p.stats.maxHp) * 100));
-            document.getElementById('hud-hp-fill').style.width = hpPct + '%';
-            document.getElementById('hud-hp-text').textContent = `${Math.ceil(p.hp)} / ${p.stats.maxHp}`;
+            cell('hud-hp-fill').style.width = hpPct + '%';
+            cell('hud-hp-text').textContent = `${Math.ceil(p.hp)} / ${p.stats.maxHp}`;
 
             const shPct = p.stats.maxShield > 0 ? Math.max(0, Math.min(100, (p.shield / p.stats.maxShield) * 100)) : 0;
-            document.getElementById('hud-shield-fill').style.width = shPct + '%';
-            document.getElementById('hud-shield-text').textContent = p.shield > 0 ? `Shield ${Math.round(p.shield)}` : '';
+            cell('hud-shield-fill').style.width = shPct + '%';
+            cell('hud-shield-text').textContent = p.shield > 0 ? `Shield ${Math.round(p.shield)}` : '';
 
             // Class Resource / DPS
-            const resFill = document.getElementById('hud-res-fill');
-            const resText = document.getElementById('hud-res-text');
+            const resFill = cell('hud-res-fill');
+            const resText = cell('hud-res-text');
             let resVal = 0, resMax = 100, resLabel = '';
             if (p.classData.starfall && engine.mastery) {
                 [resVal,resMax,resLabel] = engine.mastery.meter(engine);
@@ -562,13 +587,13 @@
             resFill.style.background = p.classData.resourceColor;
             resFill.style.width = Math.min(100, (resVal / Math.max(1, resMax)) * 100) + '%';
             resText.textContent = resLabel;
-            document.getElementById('hud-res-row').title=p.classData.passiveName+' — '+p.classData.passiveDesc;
+            cell('hud-res-row').title=p.classData.passiveName+' — '+p.classData.passiveDesc;
 
             // Top-Center: Eclipse Moon + Timer + Tier Badge + EXP Bar + Multi-Boss Stack
-            document.getElementById('hud-timer').textContent = fmtTime(engine.survivalTime);
+            cell('hud-timer').textContent = fmtTime(engine.survivalTime);
             const moonProg = engine.tierSystem.getMoonEclipseProgress(engine.survivalTime);
-            const moonShadow = document.getElementById('hud-moon-shadow');
-            const moonWrap = document.getElementById('hud-moon');
+            const moonShadow = cell('hud-moon-shadow');
+            const moonWrap = cell('hud-moon');
             if (moonShadow && moonWrap) {
                 // Dịch chuyển đĩa bóng tối che dần mặt trăng từ 04:55 -> Nhật Thực toàn phần tại 05:00!
                 const offsetPct = 105 - moonProg * 105;
@@ -576,7 +601,7 @@
                 moonWrap.classList.toggle('eclipsed', moonProg >= 0.98);
                 moonWrap.classList.toggle('closing', moonProg > 0.15 && moonProg < 0.98);
             }
-            const tierBadge = document.getElementById('hud-tier-badge');
+            const tierBadge = cell('hud-tier-badge');
             if (tierBadge) {
                 const t = engine.tierSystem.currentTier;
                 tierBadge.textContent = `TIER ${t.tier} · ${t.viName.toUpperCase()}  [T]`;
@@ -585,8 +610,8 @@
             }
 
             const expPct = Math.min(100, (engine.expSystem.exp / Math.max(1, engine.expSystem.requiredExp)) * 100);
-            document.getElementById('hud-exp-fill').style.width = expPct + '%';
-            document.getElementById('hud-exp-text').textContent = `${Math.floor(engine.expSystem.exp)} / ${engine.expSystem.requiredExp} EXP (×${(engine.expSystem.currentTimeMult*engine.expSystem.paceMult).toFixed(2)})`;
+            cell('hud-exp-fill').style.width = expPct + '%';
+            cell('hud-exp-text').textContent = `${Math.floor(engine.expSystem.exp)} / ${engine.expSystem.requiredExp} EXP (×${(engine.expSystem.currentTimeMult*engine.expSystem.paceMult).toFixed(2)})`;
 
             const bossStack = document.getElementById('hud-boss-box');
             const bosses = engine.activeBosses;
@@ -605,7 +630,7 @@
             }
 
             // Active Map & Arena Effect Pills
-            const mapPill = document.getElementById('hud-map-pill');
+            const mapPill = cell('hud-map-pill');
             if (mapPill) {
                 const m = engine.mapSystem.mapDef;
                 mapPill.style.borderColor = m.color;
@@ -613,7 +638,7 @@
                 mapPill.textContent = `🗺 ${m.viName}`;
                 mapPill.title = `${m.mechanicName}: ${m.mechanicDesc} (Nhấn để xem chi tiết)`;
             }
-            const arenaPill = document.getElementById('hud-arena-pill');
+            const arenaPill = cell('hud-arena-pill');
             if (arenaPill) {
                 const ae = engine.arenaEffectSystem.activeEffect;
                 if (ae) {
@@ -630,11 +655,11 @@
             }
 
             // Top-Right Counters & Mutations
-            document.getElementById('hud-kills').textContent = fmtNum(engine.statsManager.kills);
-            document.getElementById('hud-elites').textContent = engine.statsManager.eliteKills;
-            document.getElementById('hud-bosses').textContent = engine.statsManager.bossKills;
+            cell('hud-kills').textContent = fmtNum(engine.statsManager.kills);
+            cell('hud-elites').textContent = engine.statsManager.eliteKills;
+            cell('hud-bosses').textContent = engine.statsManager.bossKills;
 
-            const mutBox = document.getElementById('hud-mutations');
+            const mutBox = cell('hud-mutations');
             if (mutBox) {
                 const activeMuts = engine.mutationSystem.active;
                 const nextIn = Math.max(0, Math.ceil(Eclipse.GAME_CONFIG.SPAWN.MUTATION_INTERVAL - engine.mutationSystem.timer));
@@ -642,7 +667,7 @@
                     (activeMuts.length ? '<div class="hud-mut-list">' + activeMuts.map((m) => `<span class="hud-mut-pill" style="border-color:${m.color};color:${m.color}" title="${m.desc}">${m.name}</span>`).join('') + '</div>' : '<div class="hud-mut-empty">Chưa biến dị</div>');
             }
 
-            const comboEl = document.getElementById('hud-combo');
+            const comboEl = cell('hud-combo');
             if (comboEl) {
                 if (engine.statsManager.comboCount >= 5) {
                     const tier = engine.statsManager.currentComboTier;
@@ -656,17 +681,17 @@
             this._renderWeaponAndBuffBar(engine);
 
             const ultPct = Math.min(100, (p.ultimateCharge / Eclipse.GAME_CONFIG.ULTIMATE.MAX_CHARGE) * 100);
-            document.getElementById('hud-ult-fill').style.width = ultPct + '%';
+            cell('hud-ult-fill').style.width = ultPct + '%';
             const wait = engine.settings.autoUltimate && (engine.mastery.garden > 0 || p.activeStormTimer>0);
-            document.getElementById('hud-ult-text').textContent = ultPct < 100 ? `[Q] ${Math.floor(ultPct)}%` :
+            cell('hud-ult-text').textContent = ultPct < 100 ? `[Q] ${Math.floor(ultPct)}%` :
                 engine.settings.autoUltimate ? (wait ? 'ĐANG THI TRIỂN' : 'ĐỢI MỤC TIÊU') : '[Q] SẴN SÀNG';
-            document.getElementById('hud-ult-box').title='[Q] '+p.classData.ultimateName+' — '+p.classData.ultimateDesc;
-            document.getElementById('hud-ult-box').classList.toggle('ready', ultPct >= 100);
+            cell('hud-ult-box').title='[Q] '+p.classData.ultimateName+' — '+p.classData.ultimateDesc;
+            cell('hud-ult-box').classList.toggle('ready', ultPct >= 100);
 
             const dashPct = p.dashCooldownTimer <= 0 ? 100 : Math.max(0, 100 - (p.dashCooldownTimer / p.stats.dashCooldown) * 100);
-            document.getElementById('hud-dash-fill').style.width = dashPct + '%';
-            document.getElementById('hud-dash-text').textContent = p.dashCooldownTimer <= 0 ? '[SPACE] DASH' : p.dashCooldownTimer.toFixed(1) + 's';
-            document.getElementById('hud-dash-box').classList.toggle('ready', p.dashCooldownTimer <= 0);
+            cell('hud-dash-fill').style.width = dashPct + '%';
+            cell('hud-dash-text').textContent = p.dashCooldownTimer <= 0 ? '[SPACE] DASH' : p.dashCooldownTimer.toFixed(1) + 's';
+            cell('hud-dash-box').classList.toggle('ready', p.dashCooldownTimer <= 0);
 
             if (this.debugPanel && this.debugPanel.visible) this.debugPanel.refresh();
             if (this.charSheetOpen && this.charSheetTab === 'stats') this._renderCharacterSheetContent();

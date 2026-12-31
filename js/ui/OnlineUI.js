@@ -19,6 +19,7 @@
             on('btn-room-join', () => this.join());
             on('btn-room-start', () => this.session && this.session.startMatch());
             on('btn-room-copy', () => this.copyCode());
+            document.querySelectorAll('.room-mode button').forEach((b) => b.addEventListener('click', () => this.session && this.session.setMode(b.dataset.mode)));
             $('online-name').value = this.g.settings.onlineName || '';
             $('online-name').addEventListener('change', () => this.g.save.updateSetting('onlineName', $('online-name').value.trim()));
             $('online-code').addEventListener('input', () => { $('online-code').value = $('online-code').value.replace(/\D/g, '').slice(0, 6); });
@@ -36,6 +37,21 @@
             $('screen-online').classList.remove('hidden');
             this._renderClasses();
             this.changed();
+        }
+
+        /** Bảng xếp hạng sau trận đấu nhau; phòng vẫn mở để đấu tiếp */
+        showResult(ranking) {
+            this.show();
+            const box = $('duel-result'), top = ranking[0], tie = ranking.filter((r) => r.k === top.k && r.d === top.d).length > 1;
+            box.replaceChildren(el('h3', '', tie ? 'HÒA' : top.me ? 'BẠN THẮNG!' : top.name + ' THẮNG'));
+            ranking.forEach((r, i) => {
+                const row = el('div', 'duel-row' + (r.me ? ' me' : ''));
+                row.style.setProperty('--pc', E.RemotePlayer.COLORS[r.id]);
+                row.append(el('span', '', '#' + (i + 1)), el('b', '', r.name + (r.me ? ' (bạn)' : '')), el('span', '', r.k + ' hạ · ' + r.d + ' bị hạ'));
+                box.append(row);
+            });
+            box.classList.remove('hidden');
+            $('online-room').scrollIntoView?.();
         }
 
         /** Nút "Chơi lại" / "Đổi class" sau trận online đưa về phòng chờ thay vì mở trận một mình */
@@ -145,9 +161,11 @@
 
         started() {
             this._matchChrome(true);
+            $('duel-result').classList.add('hidden');
+            document.body.classList.toggle('in-duel', !!this.session?.duel);
         }
 
-        ended() { $('net-team').classList.add('hidden'); }
+        ended() { $('net-team').classList.add('hidden'); document.body.classList.remove('in-duel'); }
 
         /** Đổi chữ/nút cho hợp với trận online */
         _matchChrome(online) {
@@ -183,7 +201,10 @@
             }
             const start = $('btn-room-start');
             start.classList.toggle('hidden', !s.isHost);
-            start.textContent = s.roster.length > 1 ? 'Bắt Đầu Trận (' + s.roster.length + ' người)' : 'Bắt Đầu Một Mình (đồng đội vào sau được)';
+            const pvp = s.mode === 'pvp', alone = pvp && s.roster.length < 2;
+            document.querySelectorAll('.room-mode button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)); b.disabled = !s.isHost; });
+            start.disabled = alone;
+            start.textContent = pvp ? (alone ? 'Cần ít nhất 2 người' : 'Bắt Đầu Đấu (' + s.roster.length + ' người)') : s.roster.length > 1 ? 'Bắt Đầu Trận (' + s.roster.length + ' người)' : 'Bắt Đầu Một Mình (đồng đội vào sau được)';
             $('room-hint').textContent = s.isHost ? 'Gửi mã này cho đồng đội. Họ mở game, bấm Chơi Online và nhập mã.' : 'Đang chờ chủ phòng bắt đầu…';
         }
 
@@ -215,6 +236,7 @@
 
         hud(net) {
             const box = $('net-team');
+            if (net.duel) { this._duelHud(net, box); return; }
             const rows = [...net.remotes.values()];
             while (box.children.length > rows.length + 1) box.lastChild.remove();
             if (!box.children.length) box.append(el('div', 'net-head'));
@@ -235,6 +257,26 @@
             });
         }
     }
+
+    /** Bảng điểm trong trận đấu: chỉ dựng lại khi điểm, máu hoặc đồng hồ đổi */
+    OnlineUI.prototype._duelHud = function (net, box) {
+        const d = net.duel, t = Math.ceil(d.left), p = this.g.player;
+        const rows = d.ranking().map((r) => { const o = r.me ? null : net.remotes.get(r.id);
+            return { ...r, dead: o ? o.dead : p.dead, hp: Math.round(100 * (o ? o.hp / o.stats.maxHp : p.hp / p.stats.maxHp)) }; });
+        const head = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + ' · ' + E.Duel.GOAL + ' mạng thắng' + (net.isClient ? ' · ' + Math.round(net.ping) + ' ms' : '');
+        const sig = head + JSON.stringify(rows);
+        if (sig === this._duelSig) return;
+        this._duelSig = sig;
+        box.replaceChildren(el('div', 'net-head', head));
+        for (const r of rows) {
+            const row = el('div', 'net-mate' + (r.dead ? ' down' : '')), hp = el('div', 'net-hp'), bar = el('i');
+            row.style.setProperty('--pc', E.RemotePlayer.COLORS[r.id]);
+            bar.style.width = Math.max(0, Math.min(100, r.hp)) + '%';
+            hp.append(bar);
+            row.append(el('b', '', r.name + (r.me ? ' (bạn)' : '')), el('span', '', r.dead ? 'Đã gục · ' + r.k : r.k + ' hạ'), hp);
+            box.append(row);
+        }
+    };
 
     E.OnlineUI = OnlineUI;
 })(window.Eclipse = window.Eclipse || {});

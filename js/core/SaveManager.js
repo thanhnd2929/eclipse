@@ -19,7 +19,7 @@
         const defSettings = Eclipse.GAME_CONFIG && Eclipse.GAME_CONFIG.DEFAULT_SETTINGS
             ? { ...Eclipse.GAME_CONFIG.DEFAULT_SETTINGS }
             : {
-                soundEnabled: true, graphicsQuality: 'high', particleDensity: 1.0,
+                soundEnabled: true, graphicsQuality: 'medium', particleDensity: 0.7,
                 playerSkillOpacity: 0.85, arenaEffectOpacity: 0.75, showDamageNumbers: true,
                 screenShake: true, bloomIntensity: 0.7, enemyOutline: true,
                 reducedMotion: false, reducedFlash: false, showFps: false, reducedEffects: false
@@ -63,6 +63,8 @@
                 if (!raw) return createDefaultSave();
                 const parsed = JSON.parse(raw);
                 const def = createDefaultSave();
+                // Bản lưu trước khi có mục khung hình: chuyển mức mặc định cũ sang mức nhẹ mới
+                if (parsed.settings && !parsed.settings.frameMode && parsed.settings.graphicsQuality === 'high') Object.assign(parsed.settings, { graphicsQuality: 'medium', particleDensity: Math.min(0.7, parsed.settings.particleDensity ?? 0.7) });
                 return {
                     ...def,
                     ...parsed,
@@ -94,6 +96,8 @@
         updateSetting(key, value) {
             this.data.settings[key] = value;
             if (key === 'graphicsQuality') {
+                if (value === 'low') this.data.settings.frameMode = 'save'; // Siêu nhẹ: một lần chọn là đủ
+                else if (this.data.settings.frameMode === 'save') this.data.settings.frameMode = 'balanced';
                 if (value === 'low') { this.data.settings.particleDensity = 0.4; this.data.settings.reducedEffects = true; }
                 else if (value === 'medium') { this.data.settings.particleDensity = 0.7; this.data.settings.reducedEffects = false; }
                 else if (value === 'high') { this.data.settings.particleDensity = 1.0; this.data.settings.reducedEffects = false; }

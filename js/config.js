@@ -304,7 +304,7 @@
         // ---- Spawn & Scaling ----
         SPAWN: {
             MAX_ENEMIES_LOW: 240,
-            MAX_ENEMIES_MED: 380,
+            MAX_ENEMIES_MED: 540,
             MAX_ENEMIES_HIGH: 540,
             MAX_ENEMIES_ULTRA: 760,
             ELITE_KILL_INTERVAL: 55,
@@ -370,8 +370,9 @@
         DEFAULT_SETTINGS: {
             soundEnabled: true,
             autoUltimate: false,
-            graphicsQuality: 'high', // low | medium | high | ultra
-            particleDensity: 1.0,
+            graphicsQuality: 'medium', // low | medium | high | ultra
+            frameMode: 'balanced',   // smooth | balanced | save
+            particleDensity: 0.7,
             playerSkillOpacity: 0.85,
             arenaEffectOpacity: 0.75,
             showDamageNumbers: true,

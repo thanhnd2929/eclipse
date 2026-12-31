@@ -659,6 +659,40 @@
         assert(r.mastery.chains.length===1);
     });
 
+    test('Đấu nhau — đòn đánh từ máy khách này tới đúng máy khách kia, chủ phòng ghi điểm',()=>{
+        const mkG=(cls)=>({enemies:[],survivalTime:0,state:'PLAYING',notify(){},audio:{playHurt(){},playLevelUp(){}},mastery:{chains:[]},addScreenShake(){},
+            particles:{spawnShockwave(){},spawnDamageNumber(){}},
+            player:{classId:cls,x:0,y:0,hp:100,shield:0,invulnTimer:0,dashTimer:0,slowTimer:0,slowFactor:0,hitFlash:0,stats:{maxHp:100,armour:0,evasion:0},heal(){},addUltimateCharge(){}}});
+        const G=[mkG('ash_knight'),mkG('hex_gunner'),mkG('hex_gunner')],host=new Eclipse.NetSession(G[0],fakeUi());
+        host.openAsHost('A','ash_knight','123456');host.setMode('pvp');
+        const net=[host,joinRoom(host,'B',G[1]).s,joinRoom(host,'C',G[2]).s];
+        assert(net[2].mode==='pvp','Máy khách phải thấy chế độ phòng');
+        net.forEach((n,i)=>{G[i].net=n;n.playing=true;n.inbox=[];n.remotes=new Map(n.roster.filter(p=>p.id!==n.id).map(p=>[p.id,new Eclipse.RemotePlayer(p,G[i])]));n.duel=new Eclipse.Duel(n,{});});
+        for(const r of net[1].remotes.values())net[1].duel._sync(r);
+        const foe=net[1].duel.foes.get(2);foe.hp-=900;net[1].duel.collect(foe);net[1].duel._sendHits();
+        assert(host.inbox.length===0 && net[2].inbox.length===1,'Chủ phòng chỉ chuyển tiếp, không tự nhận đòn');
+        net[2].inbox.forEach(m=>net[2].duel.receive(m));
+        assert(G[2].player.hp<100 && G[2].player.hp>=60 && G[0].player.hp===100,'Một đòn không quá 40% máu');
+        G[2].player.invulnTimer=1;const hp=G[2].player.hp;net[2].duel.hurt({i:1,d:1e6});assert(G[2].player.hp===hp,'Miễn thương thì không mất máu');
+        G[2].player.invulnTimer=0;for(let i=0;i<60 && !G[2].player.dead;i++){net[2].duel.press.clear();net[2].duel.hurt({i:1,d:1e6});}
+        assert(G[2].player.dead);host.inbox.forEach(m=>host.duel.receive(m));net[1].inbox.forEach(m=>net[1].duel.receive(m));
+        assert(host.duel.table[1][1]===1 && host.duel.table[2][2]===1 && net[1].duel.ranking()[0].id===1,'Điểm phải khớp ở mọi máy');
+    });
+    test('Đấu nhau — hút máu bị giới hạn, cấp độ theo đồng hồ, đủ hệ số cho mọi class',()=>{
+        const D=Eclipse.Duel;
+        assert(D.levelAt(0)===4 && D.levelAt(36)===6 && D.levelAt(9999)===24);
+        for(const c of Eclipse.CLASSES)assert(D.POWER[c.id] && [4,8,12,20,24,30].every(l=>D.reference(c.id,l)>0),c.id);
+        assert(D.reference('constructor',10)>0,'Tên class lạ không gây lỗi');
+        const p={hp:10,shield:999,stats:{maxHp:100}},d=Object.create(D.prototype);d.lastHp=10;p.hp=100;d._limitHealing(p,.016);
+        assert(p.hp<=22.1 && p.shield===35,'Máu '+p.hp);
+    });
+    test('Tiết kiệm máy — nhịp khung đều theo màn hình và ô HUD không ghi lại giá trị cũ',()=>{
+        const run=(hz,mode,player)=>{const g=Object.create(Eclipse.GameEngine.prototype);g.settings={frameMode:mode};g.player=player;g._menuRes=!player;let n=0;
+            for(let i=0;i<hz*4;i++){const due=g._dueFrame(i*1000/hz+1);if(i>=hz*2&&due)n++;}return n/2;};
+        assertClose(run(60,'balanced',{}),60,1.1);assertClose(run(75,'balanced',{}),75,1.1);assertClose(run(100,'balanced',{}),50,1.1);
+        assertClose(run(144,'balanced',{}),72,1.1);assertClose(run(144,'smooth',{}),144,1.1);assertClose(run(60,'save',{}),30,1.1);assertClose(run(60,'smooth',null),30,1.1);
+    });
+
     const passed = results.filter((r) => r.pass).length;
     const failed = results.length - passed;
     if (typeof document !== 'undefined') {

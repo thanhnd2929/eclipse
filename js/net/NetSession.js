@@ -8,7 +8,7 @@
  * ========================================================================== */
 (function (E) {
     'use strict';
-    const VERSION = 'eclipse-3.2-net2';
+    const VERSION = 'eclipse-3.3-net3';
     const MAX_PLAYERS = 6;
     const SNAP = 1 / 12, STATE = 1 / 12, HITS = 1 / 15, EVENTS = 1 / 30;
     const LOST_MS = 12000;
@@ -28,6 +28,8 @@
             this.g = engine;
             this.ui = ui;
             this.role = null;
+            this.mode = 'coop';   // 'coop' = cùng đánh quái, 'pvp' = đấu nhau
+            this.duel = null;
             this.id = 0;
             this.roster = [];
             this.links = new Map();
@@ -84,8 +86,20 @@
             if (this.isHost) this._sendRoom(); else { this.hostLink.send(json({ t: 'cls', cls: me.cls })); this.ui.changed(); }
         }
 
+        setMode(mode) {
+            if (!this.isHost || this.playing) return;
+            this.mode = mode === 'pvp' ? 'pvp' : 'coop';
+            this._sendRoom();
+        }
+
+        /** Gửi tới đúng một người; máy khách gửi nhờ qua chủ phòng */
+        sendTo(id, msg) {
+            const link = this.isHost ? this.links.get(id) : this.hostLink;
+            if (link) link.send(json(msg));
+        }
+
         _sendRoom() {
-            this._broadcast({ t: 'room', p: this.roster, on: this.playing });
+            this._broadcast({ t: 'room', md: this.mode, p: this.roster, on: this.playing });
             this.ui.changed();
         }
 
@@ -108,6 +122,10 @@
             else if (m.t === 'cls') {
                 const p = this.roster.find((q) => q.id === id);
                 if (p && !this.playing) { p.cls = cls(m.cls); this._sendRoom(); }
+            } else if (this.duel && (m.t === 'ph' || m.t === 'die')) {
+                m.i = id;
+                if (m.t === 'die' || m.to === 0) this.inbox.push(m);
+                else if (m.to !== id) this.sendTo(m.to, m);
             } else if (this.playing && ['p', 'fx', 'h'].includes(m.t)) {
                 m.i = id;
                 this.inbox.push(m);
@@ -131,6 +149,7 @@
                 case 'room':
                     this.roster = list(m.p, MAX_PLAYERS).map((p) => ({ id: num(p.id), name: txt(p.name, 16), cls: cls(p.cls) }));
                     this.hostPlaying = !!m.on;
+                    this.mode = m.md === 'pvp' ? 'pvp' : 'coop';
                     if (this.playing) this._syncRemotes();
                     this.ui.changed();
                     break;
@@ -173,11 +192,11 @@
         // ==================== BẮT ĐẦU / KẾT THÚC TRẬN ====================
 
         startMatch() {
-            if (!this.isHost || this.playing) return;
+            if (!this.isHost || this.playing || (this.mode === 'pvp' && this.roster.length < 2)) return;
             this.g.mapSystem.reset();
             this.g.mapSystem.rollNewMap();
             const map = this.g.mapSystem;
-            const msg = { t: 'start', map: map.mapId, seed: map.seed, time: 0, lv: 1, x: 0, y: 0 };
+            const msg = { t: 'start', md: this.mode, map: map.mapId, seed: map.seed, time: 0, lv: 1, x: 0, y: 0 };
             for (const [, link] of this.links) { link.ack = 0; link.seen = Date.now(); }
             this._broadcast(msg);
             this._begin(msg);
@@ -189,6 +208,10 @@
             const lv = Math.max(1, Math.floor(all.reduce((a, b) => a + b, 0) / all.length * 0.8));
             this._syncRemotes();
             this._flushEvents(); // Máy mới chỉ nhận quái qua danh sách đầy đủ dưới đây
+            if (this.duel) {
+                link.send(json({ t: 'start', md: 'pvp', map: g.mapSystem.mapId, seed: g.mapSystem.seed, time: g.survivalTime, sc: this.duel.table }));
+                return;
+            }
             link.send(json({ t: 'start', map: g.mapSystem.mapId, seed: g.mapSystem.seed, time: g.survivalTime, lv, x: g.player.x, y: g.player.y }));
             link.send(json({ t: 'e', s: [...this.known.values()].filter((e) => !e.dead).map((e) => this._packEnemy(e)) }));
             this._sendWorld(link);
@@ -199,6 +222,7 @@
             if (this.playing) return;
             const g = this.g, me = this.roster.find((p) => p.id === this.id);
             this.playing = true;
+            this.duel = m.md === 'pvp' ? new E.Duel(this, m) : null;
             this.inbox.length = 0;
             this.known = new Map();
             this.nextNid = 0;
@@ -214,8 +238,11 @@
             this._syncRemotes();
             for (const r of this.remotes.values()) { r.x = num(m.x); r.y = num(m.y); }
             this._install();
+            const at = this.duel ? this.duel.spot(this.id) : null;
+            if (at) m = { ...m, lv: 1 };
             g.startOnlineRun(this, { classId: me ? me.cls : null, map: m.map, seed: num(m.seed, 1), time: num(m.time), level: Math.min(400, num(m.lv, 1)),
-                x: num(m.x) + (this.id ? Math.cos(this.id * 2.1) * 70 : 0), y: num(m.y) + (this.id ? Math.sin(this.id * 2.1) * 70 : 0) });
+                x: at ? at.x : num(m.x) + (this.id ? Math.cos(this.id * 2.1) * 70 : 0), y: at ? at.y : num(m.y) + (this.id ? Math.sin(this.id * 2.1) * 70 : 0) });
+            if (this.duel) this.duel.begin();
             this._startClock();
             this.ui.started();
         }
@@ -239,7 +266,8 @@
                 if (!net.muteFx && net.fx.length < 26) net.fx.push([FX.indexOf(key), ...a]);
                 return old(...a);
             });
-            if (this.isHost) {
+            if (this.duel) this.duel.install(patch);
+            else if (this.isHost) {
                 patch(g, 'spawnEnemyHazard', (old, h) => { if (!h.local) net.out.hz.push({ ...h }); return old(h); });
                 patch(g, 'spawnEnemyProjectile', (old, ...a) => { net.out.pj.push(a); return old(...a); });
                 patch(g, 'notify', (old, o) => { if (net.forward) net.out.n.push(o); return old(o); });
@@ -281,8 +309,10 @@
 
         _finish() {
             if (!this.playing) return;
+            const ranking = this.duel && this.duel.ranking();
             this._teardown();
-            this.g.finishOnlineRun();
+            this.duel = null;
+            if (ranking) this.g.finishDuel(ranking); else this.g.finishOnlineRun();
         }
 
         // ==================== MỖI KHUNG HÌNH ====================
@@ -294,6 +324,10 @@
 
         /** Xử lý mọi tin đã nhận trước khi mô phỏng khung mới */
         receive() {
+            if (this.duel) { // Chỉ gỡ trận ở đầu khung, khi không có gì đang mô phỏng dở
+                if (this.duel.over) { this._finish(); this._sendRoom(); return; }
+                if (this.isClient && Date.now() - this.hostLink.seen > LOST_MS) { this.hostLink.close(); this._hostGone(); return; }
+            }
             const box = this.inbox;
             this.inbox = [];
             for (const m of box) {
@@ -306,21 +340,25 @@
                     case 'e': if (this.isClient) this._applyEvents(m); break;
                     case 'w': if (this.isClient) this._applyWorld(m); break;
                     case 'over': if (this.isClient) this._finish(); break;
+                    case 'ph': case 'die': case 'sc': case 'end': if (this.duel) this.duel.receive(m); break;
                 }
             }
         }
 
         beginStep(dt) {
             const p = this.g.player;
-            if (this.busy && !p.dead) p.invulnTimer = Math.max(p.invulnTimer, 0.3);
+            if (this.duel) this.duel.beginStep(dt);
+            else if (this.busy && !p.dead) p.invulnTimer = Math.max(p.invulnTimer, 0.3);
             for (const r of this.remotes.values()) r.step(dt);
             this.snapAge += dt;
         }
 
         endStep(dt) {
             const g = this.g;
-            this._updateRevive(dt);
-            if (this.isHost) {
+            if (this.duel) this.duel.endStep(dt);
+            else this._updateRevive(dt);
+            if (this.duel) { /* điểm số và sát thương đã gửi ở trên */ }
+            else if (this.isHost) {
                 this._trackEnemies();
                 if ((this.tEvents += dt) >= EVENTS) { this.tEvents = 0; this._flushEvents(); }
                 if ((this.tSnap += dt) >= SNAP) { this.tSnap %= SNAP; this._sendSnapshot(); }
@@ -372,6 +410,7 @@
         // ==================== GỤC NGÃ & CỨU ĐỒNG ĐỘI ====================
 
         downed() {
+            if (this.duel) return;
             this.reviveProgress = 0;
             this.g.notify({ title: 'BẠN ĐÃ GỤC NGÃ', desc: 'Đồng đội đứng cạnh 3 giây để cứu bạn dậy.', priority: 'CRITICAL', color: '#ff5c77', icon: '✚' });
         }
@@ -409,6 +448,7 @@
         }
 
         updateEnemy(e, dt) {
+            if (this.duel) { if (e.mate) this.duel.updateFoe(e, dt); return; }
             if (this.isClient) { this._updatePuppet(e, dt); return; }
             const g = this.g, p = g.player, t = this._nearest(e.x, e.y);
             if (!e.isBoss && !e.isElite && Math.hypot(e.x - t.x, e.y - t.y) > 1550) {
@@ -444,7 +484,7 @@
         }
 
         updateWorld(dt) {
-            if (this.isClient) return;
+            if (this.isClient || this.duel) return;
             const g = this.g;
             this._withAnchor(() => {
                 this._forwarding(() => g.spawnManager.update(dt, g));
@@ -777,8 +817,9 @@
         // ==================== VẼ ====================
 
         draw(ctx, layer, op) {
+            if (this.duel && layer === 'low') this.duel.draw(ctx);
             for (const r of this.remotes.values()) r.draw(ctx, layer, op);
-            if (layer !== 'body' || !this.g.player.dead) return;
+            if (this.duel || layer !== 'body' || !this.g.player.dead) return;
             const p = this.g.player;
             NetSession.drawDowned(ctx, p.x, p.y, this.g.sprites.get('class_' + p.classId), E.RemotePlayer.COLORS[this.id], this.reviveProgress, this.g.survivalTime);
         }
@@ -800,7 +841,7 @@
         drawArrows(ctx, w, h) {
             const g = this.g;
             for (const r of this.remotes.values()) {
-                if (!r.seen) continue;
+                if (!r.seen || (this.duel && r.dead)) continue;
                 const sx = r.x - g.camX + w / 2, sy = r.y - g.camY + h / 2;
                 if (sx > 24 && sx < w - 24 && sy > 24 && sy < h - 24) continue;
                 const a = Math.atan2(sy - h / 2, sx - w / 2), c = Math.cos(a), s = Math.sin(a);
